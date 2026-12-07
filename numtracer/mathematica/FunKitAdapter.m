@@ -67,28 +67,22 @@ $ffMap = <|
    self-coupling, the adjoint/fundamental isospin deltas) build against nf. Both go through the
    SAME four heads — the engine separates the groups by their disjoint contraction ids. *)
 (* A generator with a FIXED (numeric) adjoint index, e.g. the Cartan direction TCol[3, i, j] of a
-   Polyakov / A_0 background. SUNFac has no pinned adjoint index, and passing the literal through
-   would make it an ordinary contraction LABEL that gets summed (tr(T^3 T^3) -> 4 instead of 1/2,
-   silently). So pin it with a diagAdj that keeps only that one adjoint component.
+   Polyakov / A_0 background. Passing the literal through would make it an ordinary contraction
+   LABEL that gets summed (tr(T^3 T^3) -> 4 instead of 1/2, silently). A Cartan generator is
+   colour-DIAGONAL, so it is written as the fundamental diagonal it is, ntSUNDiagFund with its
+   diagonal entries. FormTracer's Gell-Mann diagonal a = k^2-1 (k = 2..N) is
+   diag(1, .., 1, -(k-1), 0, .., 0)/Sqrt[2k(k-1)] with k-1 leading ones (SU(3): T^3 = λ_3/2,
+   T^8 = λ_8/2). An off-diagonal generator has no such form and is refused. *)
+FromFunKit::cartan = "a generator with FIXED adjoint index `1` for SU(`2`): only the Cartan (diagonal) generators a = `3` can be pinned; an off-diagonal generator is not colour-diagonal and has no faithful NumTracer head.";
 
-   The index must be REMAPPED: FormTracer uses Gell-Mann ordering (SU(3) Cartans a = 3, 8), while
-   NumTracer's generalized Gell-Mann generators put the N-1 diagonal ones LAST. Gell-Mann diagonal
-   a = n^2-1 (n = 2..N) is 1-based NumTracer component N^2-N+n-1 (SU(3): 3 -> 7, 8 -> 8; SU(2):
-   3 -> 3). A wrong remap is invisible to symmetric tests (tr(T^a T^a) = 1/2 for every a). Off-
-   diagonal fixed indices are convention-dependent, so they are refused. *)
-FromFunKit::cartan = "a generator with FIXED adjoint index `1` for SU(`2`): only the Cartan (diagonal) directions a = `3` can be pinned; the off-diagonal generators' positions in NumTracer's generalized Gell-Mann ordering are convention-dependent and would silently select the wrong one.";
-
-ntCartanComponent[n_, a_] := Module[{m = Position[Table[k^2 - 1, {k, 2, n}], a]},
-  If[m === {},
-    Message[FromFunKit::cartan, a, n, Table[k^2 - 1, {k, 2, n}]];
+ntCartanDiagonal[n_, a_] := Module[{k = Sqrt[a + 1]},
+  If[! (IntegerQ[n] && IntegerQ[k] && 2 <= k <= n),
+    Message[FromFunKit::cartan, a, n, If[IntegerQ[n], Table[m^2 - 1, {m, 2, n}], "k^2-1, k = 2..N"]];
     Abort[]];
-  n^2 - n + (m[[1, 1]] + 1) - 1];
+  Append[Table[c -> 1/Sqrt[2 k (k - 1)], {c, 1, k - 1}], k -> -(k - 1)/Sqrt[2 k (k - 1)]]];
 
 ntSUNTPinnable[n_][a_, i_, j_] :=
-  If[IntegerQ[a],
-    With[{lbl = Unique["ntCartan$"], comp = ntCartanComponent[n, a]},
-      ntSUNT[n, lbl, i, j] ntSUNDiagAdj[n, lbl, lbl, {comp -> 1}]],
-    ntSUNT[n, a, i, j]];
+  If[IntegerQ[a], ntSUNDiagFund[n, i, j, ntCartanDiagonal[n, a]], ntSUNT[n, a, i, j]];
 
 sunMap[nc_, nf_] := <|
   "FCol" -> (ntSUNf[nc, ##] &), "deltaAdjCol" -> (ntSUNDeltaAdj[nc, ##] &),
@@ -157,6 +151,158 @@ adjEps[n_, idx__] := If[n === 2 && Length[{idx}] === 3, ntSUNf[2, idx],
 expandSlashShorthand[e_] := e //. (g_Symbol)[a___, (v_Symbol)[p_], b___] /;
     SymbolName[g] === "gamma" && MemberQ[{"vec", "vecs"}, SymbolName[v]] :>
   With[{mu = Unique["ffslash$"]}, v[p, mu] g[a, mu, b]];
+
+(* ---- FIXED (integer) fundamental indices ----
+   FormTracer reads an integer group index as a fixed COMPONENT, not a label. FunKit's colour-split
+   quark propagators (one block per colour, e.g. under a Polyakov-loop background) write block c as
+   coeff_c δ[A1, c] δ[c, A2] (Dirac structure). As labels, the two c's would be contracted and
+   "block c" read as "sum over c". So every integer fundamental slot becomes a pin δ_{L c} on a
+   label L, and two pins of the same component in one product become the projector
+   (P_c)_{L1 L2} = ntSUNDiagFund[N, L1, L2, {c -> 1}]. Any pairing is exact:
+   δ_{L1 c} δ_{L2 c} δ_{L3 c} δ_{L4 c} = (P_c)_{L1 L2} (P_c)_{L3 L4} = (P_c)_{L1 L3} (P_c)_{L2 L4}.
+   A pin left unpaired (an off-diagonal element T^a_{12}, a leg fixed to one colour) has no faithful
+   NumTracer head and aborts. Components are 1-based, as in FormTracer. The blind flavour delta is
+   pinned against the flavour rank nf, so its projectors join the SU(nf) engine.
+
+   mergePins then folds the blocks of one sum: Σ_c x_c P_c ⊗ Γ = diag(x) ⊗ Γ, one ntSUNDiagFund per
+   tensor structure Γ carrying the per-component scalars (a plain δ when all N are equal). *)
+FromFunKit::pinunpaired = "fixed (integer) fundamental component(s) `1` (as {rank N, component}) \
+could not be paired. Two occurrences of a component c in one product are mapped to the projector \
+delta[L1, c] delta[c, L2] -> ntSUNDiagFund[N, L1, L2, {c -> 1}]; a lone one (an off-diagonal \
+generator element, a leg fixed to one colour) has no faithful NumTracer head, and reading the \
+integer as a contraction label would sum over it.";
+FromFunKit::pinrange = "fixed fundamental component `1` of SU(`2`): N must be numeric and the component an integer in 1..N \
+(components are 1-based, as in FormTracer).";
+FromFunKit::pinadj = "fixed (integer) ADJOINT index in `1`. Only a generator (TCol, tauFlav, TFlav) \
+with a Cartan index can be pinned (see FromFunKit::cartan); reading the integer as a contraction \
+label would sum over it.";
+
+$ntPinnedFundPat = ntSUNDeltaFund[_, _Integer, _] | ntSUNDeltaFund[_, _, _Integer] |
+  ntSUNT[_, _, _Integer, _] | ntSUNT[_, _, _, _Integer] |
+  ntSUNDiagFund[_, _Integer, _, _] | ntSUNDiagFund[_, _, _Integer, _] |
+  ntEpsFund[_, ___, _Integer, ___] | flavDelta[_Integer, _] | flavDelta[_, _Integer];
+$ntPinnedAdjPat = ntSUNf[_, ___, _Integer, ___] | ntSUNd[_, ___, _Integer, ___] |
+  ntSUNDeltaAdj[_, ___, _Integer, ___] | ntSUNDiagAdj[_, _Integer, _, _] |
+  ntSUNDiagAdj[_, _, _Integer, _] | ntSUNT[_, _Integer, _, _];
+(* the heads that make a sum a tensor-structure sum worth expanding before the merge; Lorentz
+   vectors are left out, so a slashed momentum difference stays one structure *)
+$ntPinExpandPat = _ntPinProj | _ntGamma | _ntGamma5 | _ntC | _ntSigma | _ntDeltaDirac | $ntSUNHeadPat;
+(* a summand whose expansion would exceed this many monomials keeps its projectors unmerged (exact) *)
+$ntPinMergeMaxTerms = 64;
+
+ntPinComp[n_, c_] := If[IntegerQ[n] && IntegerQ[c] && 1 <= c <= n, c,
+  Message[FromFunKit::pinrange, c, n]; Abort[]];
+
+(* h with every integer in `slots` replaced by a fresh label, times its pin *)
+pinSlots[h_, n_, slots_List] := Module[{new = h, pins = {}},
+  Do[If[IntegerQ[h[[s]]],
+       With[{lbl = Unique["ntpin$"]},
+         new = ReplacePart[new, s -> lbl];
+         AppendTo[pins, ntPin[n, ntPinComp[n, h[[s]]], lbl]]]], {s, slots}];
+  new * Times @@ pins];
+
+pinFundSlots[e_, nf_] := e /. {
+  ntSUNDeltaFund[n_, i_Integer, j_Integer] :> KroneckerDelta[ntPinComp[n, i], ntPinComp[n, j]],
+  ntSUNDeltaFund[n_, i_, c_Integer] :> ntPin[n, ntPinComp[n, c], i],
+  ntSUNDeltaFund[n_, c_Integer, j_] :> ntPin[n, ntPinComp[n, c], j],
+  flavDelta[i_Integer, j_Integer] :> KroneckerDelta[ntPinComp[nf, i], ntPinComp[nf, j]],
+  flavDelta[i_, c_Integer] :> ntPin[nf, ntPinComp[nf, c], i],
+  flavDelta[c_Integer, j_] :> ntPin[nf, ntPinComp[nf, c], j],
+  h : (ntSUNT[_, _, _Integer, _] | ntSUNT[_, _, _, _Integer]) :> pinSlots[h, h[[1]], {3, 4}],
+  h : (ntSUNDiagFund[_, _Integer, _, _] | ntSUNDiagFund[_, _, _Integer, _]) :> pinSlots[h, h[[1]], {2, 3}],
+  h : ntEpsFund[_, ___, _Integer, ___] :> pinSlots[h, h[[1]], Range[2, Length[h]]]};
+
+(* {projectors, leftover pins} of a list of pins: pairs of the same {rank, component} *)
+pairUp[pins_List] := With[{groups = GatherBy[pins, Most]},
+  {Join @@ (Function[g, ntPinProj[#[[1, 1]], #[[1, 3]], #[[2, 3]], #[[1, 2]]] & /@ Partition[g, 2]] /@ groups),
+   Join @@ (If[OddQ[Length[#]], {Last[#]}, {}] &) /@ groups}];
+
+(* Pair the pins of every product. A pin left over in a product meets its partner by distributing a
+   sum factor that holds an unpaired pin of the same component. *)
+pairPins[e_Plus] := pairPins /@ e;
+pairPins[e_Times] := Module[{fs, projs, left, pl},
+  fs = Join @@ Replace[pairPins /@ (List @@ e),
+    {Power[p_ntPin, k_Integer?Positive] :> ConstantArray[p, k], f_ :> {f}}, {1}];
+  {projs, left} = pairUp[Cases[fs, _ntPin]];
+  fs = DeleteCases[fs, _ntPin];
+  pl = FirstCase[fs, p_Plus /; AnyTrue[left, ! FreeQ[p, ntPin[#[[1]], #[[2]], _]] &], Missing[]];
+  If[MissingQ[pl],
+    Times @@ Join[fs, projs, left],
+    pairPins[Plus @@ (Times @@ Join[DeleteCases[fs, pl, {1}, 1], projs, left, {#}] & /@ (List @@ pl))]]];
+(* δ_{Lc} δ_{Lc}, a self-trace of the projector (Times has folded the two pins into a square) *)
+pairPins[Power[p_ntPin, 2]] := ntPinProj[p[[1]], p[[3]], p[[3]], p[[2]]];
+pairPins[e_] := e;
+
+(* a factor that may ride inside a diagonal dressing: a scalar, and no label carrier *)
+pinScalarQ[f_] := scalarQ[f] && FreeQ[f, _flavDelta | _ntPin | _ntPinProj];
+
+pinLabelsOf[f_] := Which[
+  MatchQ[f, _ntPinProj], {f[[2]], f[[3]]},
+  MatchQ[f, _flavDelta], List @@ f,
+  True, freeIdx[f]];
+
+(* The structure part of a monomial, as a key that is blind to the names of its private dummies
+   (labels it contracts internally), so the same structure written by two colour blocks with
+   different dummies is recognised. *)
+pinStructureKey[fs_List] := Module[{dummies, sorted},
+  dummies = Cases[Tally[Flatten[pinLabelsOf /@ fs]], {l_, 2} :> l];
+  If[dummies === {}, Return[Sort[fs]]];
+  sorted = SortBy[fs, (# /. Thread[dummies -> ntPinDummy]) &];
+  sorted /. Thread[DeleteDuplicates[Cases[sorted, Alternatives @@ dummies, {0, Infinity}]] ->
+    (ntPinDummy /@ Range[Length[dummies]])]];
+
+(* a summand split into monomials over its tensor structure, unless that would exceed the bound *)
+pinMonomials[t_] := If[FreeQ[t, _ntPinProj], {t},
+  With[{size = Times @@ (Length /@ Cases[If[Head[t] === Times, List @@ t, {t}],
+                 p_Plus /; ! FreeQ[p, $ntPinExpandPat]])},
+    If[size > $ntPinMergeMaxTerms, {t},
+      With[{x = Expand[t, $ntPinExpandPat]}, If[Head[x] === Plus, List @@ x, {x}]]]]];
+
+(* {key, projector, scalar, structure} of a monomial with a projector factor, else {None, monomial}.
+   With several projectors the merge runs over the first in label order; the rest are structure. *)
+pinRow[m_] := Module[{fs = If[Head[m] === Times, List @@ m, {m}], proj, rest},
+  proj = Cases[fs, _ntPinProj];
+  If[proj === {}, Return[{None, m}]];
+  proj = First[SortBy[proj, {#[[1]], Sort[{#[[2]], #[[3]]}]} &]];
+  rest = DeleteCases[fs, proj, {1}, 1];
+  {{proj[[1]], Sort[{proj[[2]], proj[[3]]}], pinStructureKey[Select[rest, ! pinScalarQ[#] &]]},
+   proj, Times @@ Select[rest, pinScalarQ], Times @@ Select[rest, ! pinScalarQ[#] &]}];
+
+(* One group of monomials differing only in the component c of their projector:
+   Σ_c x_c P_c ⊗ Γ -> (common factor) diag(x') ⊗ Γ, or a plain δ when all N components agree. *)
+mergePinGroup[rows_] := Module[{n = rows[[1, 2, 1]], l1 = rows[[1, 2, 2]], l2 = rows[[1, 2, 3]],
+    comps, facs, common, vals},
+  comps = Select[GroupBy[rows, (#[[2, 4]] &) -> (#[[3]] &), Total], # =!= 0 &];
+  If[comps === <||>, Return[0]];
+  facs = (If[Head[#] === Times, List @@ #, {#}] &) /@ Values[comps];
+  common = commonFactorMultiset[facs];
+  vals = (Times @@ Fold[DeleteCases[#1, #2, {1}, 1] &, #, common]) & /@ facs;
+  (Times @@ common) * rows[[1, 4]] *
+    If[Sort[Keys[comps]] === Range[n] && SameQ @@ vals,
+      First[vals] ntSUNDeltaFund[n, l1, l2],
+      ntSUNDiagFund[n, l1, l2, Normal @ KeySort @ AssociationThread[Keys[comps], vals]]]];
+
+mergePinBlocks[terms_List] := Module[{rows = pinRow /@ (Join @@ (pinMonomials /@ terms))},
+  Plus @@ Join[mergePinGroup /@ GatherBy[DeleteCases[rows, {None, _}], First],
+               Cases[rows, {None, m_} :> m]]];
+
+(* bottom-up, so a sum nested in a summand is merged before the summand is split *)
+mergePins[e_Plus] := mergePinBlocks[mergePins /@ (List @@ e)];
+mergePins[e_Times] := mergePins /@ e;
+mergePins[Power[b_, k_]] := Power[mergePins[b], k];
+mergePins[e_] := e;
+
+(* The fixed-index stage of FromFunKit, on the rewritten heads. Free of fixed fundamental indices,
+   the expression is returned unchanged. *)
+resolveFixedIndices[e_, nf_] := (
+  If[! FreeQ[e, $ntPinnedAdjPat],
+    Message[FromFunKit::pinadj, Short[DeleteDuplicates @ Cases[e, $ntPinnedAdjPat, {0, Infinity}], 4]];
+    Abort[]];
+  If[FreeQ[e, $ntPinnedFundPat], e,
+    Module[{r = pairPins[pinFundSlots[e, nf]]},
+      With[{left = DeleteDuplicates @ Cases[r, ntPin[n_, c_, _] :> {n, c}, {0, Infinity}]},
+        If[left =!= {}, Message[FromFunKit::pinunpaired, left]; Abort[]]];
+      mergePins[r] /. ntPinProj[n_, a_, b_, c_] :> ntSUNDiagFund[n, a, b, {c -> 1}]]]);
 
 (* Contract the flavour Kronecker deltas: their indices are disjoint from every tensor
    sector, so a chain collapses (delta[x,y] delta[y,z] -> delta[x,z]) and a closed loop
@@ -242,7 +388,7 @@ FromFunKit[expr_, OptionsPattern[]] := Block[{$ntPlusMemo = <||>}, Module[{nf, m
   If[hasIso, map["deltaFundFlav"] = (ntSUNDeltaFund[nf, ##] &)];
   isoRewritten = expandSlashShorthand @ If[hasIso,
     expr //. {Global`TFlav[0, f1_, f2_] :> ntSUNDeltaFund[nf, f1, f2]/Sqrt[2 Global`Nf],
-              Global`TFlav[a_, f1_, f2_]  :> ntSUNT[nf, a, f1, f2]},
+              Global`TFlav[a_, f1_, f2_]  :> ntSUNTPinnable[nf][a, f1, f2]},
     expr];
   (* UNTRANSLATED-HEAD GUARD: an unknown head is classified downstream as a scalar coefficient and
      CForm'd into the C++ without any error (see FromFunKit::untranslated), so refuse any declared
@@ -253,10 +399,12 @@ FromFunKit[expr_, OptionsPattern[]] := Block[{$ntPlusMemo = <||>}, Module[{nf, m
   $ntDressCollect = TrueQ[OptionValue["DressingCollection"]];
   $ntFromFunKitDressCollect = $ntDressCollect;   (* NumTrace warns if it is called with the other value *)
   $ntFlavRank     = nf;   (* consumed by promoteFlavResidue, from DSL.m's analyseDiagram *)
-  (* Normalize fixed Lorentz components before expandBridges tests whether a finite-T spatial
-     slash is a collectible dressed Dirac numerator. The work is bound to `res` outside ntLog's
-     arguments (see ntExportCpp in CodegenCommon.m). *)
-  With[{ntT = First@AbsoluteTiming[res = contractFlavour @ expandBridges @ expandFixedComponents[
-      isoRewritten //. (h_Symbol)[a___] /; KeyExistsQ[map, SymbolName[h]] :> map[SymbolName[h]][a]]]},
+  (* Resolve fixed group indices (resolveFixedIndices) before anything reads labels. Normalize fixed
+     Lorentz components before expandBridges tests whether a finite-T spatial slash is a collectible
+     dressed Dirac numerator. The work is bound to `res` outside ntLog's arguments (see ntExportCpp
+     in CodegenCommon.m). *)
+  With[{ntT = First@AbsoluteTiming[res = contractFlavour @ expandBridges @ expandFixedComponents @
+      resolveFixedIndices[
+        isoRewritten //. (h_Symbol)[a___] /; KeyExistsQ[map, SymbolName[h]] :> map[SymbolName[h]][a], nf]]},
     ntLog["[prof] FromFunKit (head rewrite + expandBridges): ", ntT, " s"]];
   res]];

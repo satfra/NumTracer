@@ -1889,8 +1889,8 @@ ntCompileGenerator[genFile_, src_, o_, incDir_] :=
 
 (* RUN the generator into the committed straight-line traces header. stdout goes straight to the
    FILE via the shell (Run), not captured by RunProcess: headers can be ~40k lines. It runs into a
-   TEMP file, validated (rc==0 AND non-empty) before it is moved into place, so a crashed generator
-   (e.g. thread-limited Run[]) never silently truncates the committed header. *)
+   TEMP file, validated (rc==0 AND non-empty) before it is renamed into place, so neither a crashed
+   generator (e.g. thread-limited Run[]) nor a killed session truncates the committed header. *)
 ntRunGenerator[bin_, o_, headerFile_] :=
   Module[{tmp = headerFile <> ".tmp", rc, sz, trun},
     {trun, rc} =
@@ -1908,15 +1908,15 @@ ntRunGenerator[bin_, o_, headerFile_] :=
         DeleteFile[tmp]];
       Message[mkGenerateKernel::genfail, "generator run rc=" <> ToString[rc] <> " bytes=" <> ToString[sz] <> " (committed header left intact)"];
       Abort[]];
-    CopyFile[tmp, headerFile, OverwriteTarget -> True];
-    DeleteFile[tmp];
+    If[RenameFile[tmp, headerFile, OverwriteTarget -> True] === $Failed,
+      Abort[]];
     Print["wrote header: ", headerFile, " (", sz, " bytes)"];
     ntStageResult["ntRunGenerator", {"Bytes"}, <|"Bytes" -> sz|>]];
 
 (* emit -> write -> (online) compile -> run. realOnlyG is an argument because the deferred
    PruneRealTraces pass re-runs this with the pruned groups (see ntProbeAndReprune). OFFLINE mode
    stops after writing: the `numtrace` CMake target compiles and runs the sources as a build step,
-   and the committed traces header is left untouched until then. *)
+   which writes the traces header (stage 10 deletes an earlier one along with a changed kernel header). *)
 ntGenPass[coreNets_, restScalars_, colourNets_, groups_, ncomp_, fillArgSig_, complexQ_, realOnlyG_,
           mVarIdx_, o_, incDir_, genFile_, headerFile_, tables_ : None] :=
   Module[{src, bin = None},
@@ -1962,18 +1962,26 @@ ntProbeAndReprune[o_, integrand_, args_, fillArgs_, angleDecls_, drAtoms_, prune
 (* ---- STAGE 10: kernel header (write-if-changed) + per-flow numtrace manifest ------------------
    The manifest is written LAST, so a flow that aborted part-way leaves no manifest claiming to be
    buildable. Offline it says 0 (the numtrace target still owes the kernels); online everything is
-   already done, so it says 1 and the target skips the flow. *)
-ntWriteKernelAndManifest[o_, header_, kernelFile_, genFile_, headerFile_, unitFiles_, complexQ_, probeFile_] :=
+   already done, so it says 1 and the target skips the flow.
+   Offline, the traces header of an earlier emission is deleted before a new kernel header is written:
+   the numtrace target regenerates it anyway, and a session killed before the manifest must not leave
+   the new kernel header next to the old traces.
+   $ntBeforeManifest[hoistCount] runs between the kernel header and the manifest. *)
+$ntBeforeManifest = Function[Null];
+
+ntWriteKernelAndManifest[o_, header_, kernelFile_, genFile_, headerFile_, unitFiles_, complexQ_, probeFile_, hoistCount_] :=
   Module[{mf},
     If[FileExistsQ[kernelFile] && Import[kernelFile, "Text"] === header,
       Print["unchanged: ", kernelFile],
-      ntExportCpp[kernelFile, header];
+      If[o["Offline"] && FileExistsQ[headerFile],
+        DeleteFile[headerFile]];
+      ntExportKernel[kernelFile, header];
       Print["wrote kernel: ", kernelFile]];
+    $ntBeforeManifest[hoistCount];
     mf = ntWriteManifest[DirectoryName[kernelFile],
       <|"Class" -> o["Name"], "Namespace" -> o["Namespace"], "Generator" -> genFile, "Traces" -> headerFile, "Units" -> unitFiles,
         "Decorator" -> o["Decorator"], "MainOpt" -> o["MainOpt"], "Complex" -> complexQ, "Probe" -> probeFile,
-        "DeviceTarget" -> o["DeviceTarget"]|>];
-    If[!o["Offline"], ntMarkGenerated[mf]];
+        "DeviceTarget" -> o["DeviceTarget"], "Generated" -> !o["Offline"]|>];
     Print["wrote manifest: ", mf, If[o["Offline"], " (generated: 0 — run `make numtrace`)", " (generated: 1)"]];
     ntStageResult["ntWriteKernelAndManifest", {"Manifest"}, <|"Manifest" -> mf|>]];
 
@@ -2059,9 +2067,9 @@ mkGenerateKernel[NTKernel[k_], genFile_, kernelFile_, headerFile_, opts : Option
       gen = ntGenPass[nets["CoreNets"], nets["RestScalars"], dd["ColourNets"], grp["Groups"], ncomp,
               sig["FillArgSig"], complexQ, prune["pruneG"], ms["MVarIdx"], o, incDir, genFile, headerFile, tables]];
     ntWriteKernelAndManifest[o, header, kernelFile, genFile, headerFile, gen["UnitFiles"], complexQ,
-      probe["ProbeFile"]];
+      probe["ProbeFile"], Length[hoist["HoistCalls"]]];
 (* "Front": what a kernel group (MakeNTKernelGroupDiFfRG) needs to lower this flow together with others *)
-    <|"KernelFile" -> kernelFile, "HoistCount" -> Length[hoist["HoistCalls"]],
+    <|"KernelFile" -> kernelFile,
       "Front" -> <|"Options" -> o, "Integrand" -> integrand, "DrAtoms" -> nets["DrAtoms"], "HasDr" -> hasDr,
         "Args" -> fr["Args"], "FillArgs" -> fr["FillArgs"], "SymDefs" -> fr["SymDefs"], "Signature" -> sig,
         "Partition" -> part, "MatsubaraSym" -> ms["MatsubaraSym"], "MVarIdx" -> ms["MVarIdx"],
@@ -2106,9 +2114,9 @@ ntRealTypeOf[t_String] :=
 MakeNTKernel[ntk : NTKernel[_], genFile_, kernelFile_, tracesFile_, opts : OptionsPattern[]] :=
   ntMakeNTKernel[ntk, genFile, kernelFile, tracesFile, opts]["KernelFile"];
 
-(* MakeNTKernel's body, returning <|"KernelFile", "HoistCount"|>: MakeNTKernelDiFfRG needs the number
-   of hoisted loop-constant lookups to patch its wrapper TUs. Explicit opts win (first match) and
-   MakeNTKernel's own defaults fill the rest, so SetOptions[MakeNTKernel, ...] reaches the generator. *)
+(* MakeNTKernel's body, returning <|"KernelFile", "Front"|> ("Front" for MakeNTKernelGroupDiFfRG). Explicit
+   opts win (first match) and MakeNTKernel's own defaults fill the rest, so SetOptions[MakeNTKernel, ...]
+   reaches the generator. *)
 ntMakeNTKernel[ntk : NTKernel[_], genFile_, kernelFile_, tracesFile_, opts : OptionsPattern[MakeNTKernel]] := (
   ntAssertKnownOptions[Flatten[{opts}]];
   With[{realT = ntRealTypeOf[OptionValue[MakeNTKernel, {opts}, "ComputeType"]]},

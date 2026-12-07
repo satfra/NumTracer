@@ -3,7 +3,8 @@
 
 The mkprobe.py census isolates the NumTracer emission (fill + traces); this tool measures the
 COMPLEMENT, which FINDINGS.md's per-flow tables left as an unattributed 50-68% bucket. It compiles
-the flow's real CT_map_1.cc four times, each time with kernel.hh progressively stubbed:
+the flow's real CT_map_1.cc four times, each time with kernel.hh (and kernel_impl.hh, which holds the bodies of a
+split flow) progressively stubbed:
 
     full        the production kernel.hh, untouched (sanity: must reproduce the production count)
     nont        NumTracer traces stubbed (trN calls -> constants, fill dropped)
@@ -116,11 +117,14 @@ def main() -> int:
         if vdir.exists():
             shutil.rmtree(vdir)
         shutil.copytree(flow, vdir)
-        khh = vdir / "kernel.hh"
-        text = khh.read_text()
-        for s in stubs:
-            text = s(text)
-        khh.write_text(text)
+        # a split flow defines the kernel bodies in kernel_impl.hh
+        for khh in (vdir / "kernel.hh", vdir / "kernel_impl.hh"):
+            if not khh.exists():
+                continue
+            text = khh.read_text()
+            for s in stubs:
+                text = s(text)
+            khh.write_text(text)
 
         obj = vdir / "CT_map_1.o"
         src_orig = entry["file"]

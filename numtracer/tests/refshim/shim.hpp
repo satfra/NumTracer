@@ -2,7 +2,7 @@
 // with NO DiFfRG dependency. It provides:
 //   * the DiFfRG / DiFfRG::compute names the generated kernels expect
 //     (powr, pow, sqrt, fma, the interpolator/coordinate/memory type stubs,
-//      KOKKOS_FORCEINLINE_FUNCTION),
+//      KOKKOS_FORCEINLINE_FUNCTION, KOKKOS_INLINE_FUNCTION, kernel_handle_t),
 //   * a fixed analytic Regulator and a fixed set of dressing functions used
 //     IDENTICALLY by both the reference kernel and the NumTracer assembly.
 //
@@ -22,6 +22,7 @@
 #include <complex>
 
 #define KOKKOS_FORCEINLINE_FUNCTION inline
+#define KOKKOS_INLINE_FUNCTION inline
 
 namespace DiFfRG
 {
@@ -87,6 +88,8 @@ namespace DiFfRG
     double operator()(double x) const { return f(x); }
   };
   template <class A, class B, class C> using SplineInterpolator1D = Fn;
+  // current DiFfRG kernels take each dressing through kernel_handle_t<Interpolator, Number>
+  template <class T, class N> using kernel_handle_t = T;
 
   // ---- a fixed analytic regulator (same on both paths) -----------------------
   // The REG type parameter of the still-templated oracles (the copied FormTracer

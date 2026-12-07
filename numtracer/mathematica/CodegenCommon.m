@@ -148,6 +148,16 @@ $ntCppLeakPatterns =
        `_Private_`, not `NumTracer_`, because the user-supplied kernel "Name" may carry a prefix. *)
     RegularExpression["(?<![A-Za-z0-9_])[A-Za-z][A-Za-z0-9]*_Private_"]}];
 
+(* write[tmp] fills a temporary sibling of `file`, which is then renamed over it (rename(2), atomic
+   within one filesystem): a process killed mid-write leaves the old file or the new one, never a
+   truncated one. *)
+ntWriteAtomic[file_String, write_] :=
+  With[{tmp = file <> ".tmp"},
+    write[tmp];
+    If[RenameFile[tmp, file, OverwriteTarget -> True] === $Failed,
+      Abort[]];
+    file];
+
 (* The scan is ONE StringPosition sweep with the pattern list as alternatives (2.6x faster than one
    sweep per pattern; StringContainsQ with the list is not faster). The pattern that hit is then
    recovered from the 300-character context window the message quotes. *)
@@ -170,9 +180,11 @@ ntExportCpp[file_, text_] := (
       If[StringQ[dir] && dir =!= "" && !DirectoryQ[dir],
         CreateDirectory[dir, CreateIntermediateDirectories -> True]]];
     (* WriteString, not Export[..., "Text"]: same bytes, without Export's re-encoding cost *)
-    Module[{st = OpenWrite[file, CharacterEncoding -> "UTF8"]},
-      WriteString[st, text];
-      Close[st]]);
+    ntWriteAtomic[file,
+      Function[tmp,
+        Module[{st = OpenWrite[tmp, CharacterEncoding -> "UTF8"]},
+          WriteString[st, text];
+          Close[st]]]]);
 
 (* ---- stage hand-off contract ---------------------------------------------------------------
    A value declared in an outer Module but assigned inside an inner one that also declares it stays

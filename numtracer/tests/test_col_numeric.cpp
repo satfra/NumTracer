@@ -263,8 +263,9 @@ int main() {
       // NumTracer builds GENERALIZED Gell-Mann generators with the diagonal (Cartan) ones LAST, so
       // 0-based gen[6] is the standard Gell-Mann T^3 = diag(1/2,-1/2,0)  -> tr(T^3 D) = -1/2
       // and    gen[7] is             Gell-Mann T^8 = diag(1,1,-2)/(2√3) -> tr(T^8 D) = -√3/2.
-      // gen[0..5] are off-diagonal and give 0 against any diagonal D. FunKitAdapter's
-      // ntCartanComponent relies on exactly this ordering, so pin it down here.
+      // gen[0..5] are off-diagonal and give 0 against any diagonal D. Adjoint component specs
+      // (ntSUNDiagAdj, e.g. gen_gluon_condensate's λ3 -> 7, λ8 -> 8) rely on exactly this ordering,
+      // so pin it down here.
       {
         auto keepId = [](int c, int id) { std::vector<int> v(8, -1); v[c] = id; return v; };
         auto D = [](int id) { return id == 9 ? 1.0 : id + 1.0; }; // id 9 = the unit (pin) dressing

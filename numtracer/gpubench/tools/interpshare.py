@@ -24,6 +24,7 @@ actually confirms it.
 Regulator calls (RB/RBdot/RF/RFdot/...) are left alone: they are polynomials, not table lookups.
 
 Usage:  interpshare.py <in_kernel.hh> -o <out_kernel.hh> [--report]
+        (a split flow's kernel_impl.hh, with the bodies, is rewritten alongside its kernel.hh)
 """
 
 from __future__ import annotations
@@ -53,16 +54,23 @@ def main() -> int:
     args = ap.parse_args()
 
     text = args.header.read_text(errors="replace")
-    lines = text.splitlines()
+    # a split flow defines the kernel bodies in the kernel_impl.hh next to kernel.hh; its lines go
+    # first, where the bodies are in an unsplit kernel.hh, so that both layouts are rewritten alike
+    impl = args.header.with_name("kernel_impl.hh")
+    split = args.header.name == "kernel.hh" and impl.exists()
+    impl_lines = impl.read_text(errors="replace").splitlines() if split else []
+    lines = impl_lines + text.splitlines()
 
     # The kernel's own signature names every interpolator it was handed. Anything else appearing in
     # the `const auto _interpN = f(...)` form is a regulator or ntRe/ntIm and must be left alone.
-    splines = set(RE_SPLINE_PARAM.findall(text))
+    splines = set(RE_SPLINE_PARAM.findall("\n".join(lines)))
     if not splines:
         print(f"{args.header.parent.name:<12} no interpolator parameters — nothing to do")
         if args.out and not args.report:
             args.out.parent.mkdir(parents=True, exist_ok=True)
             args.out.write_text(text)
+            if impl_lines:
+                args.out.with_name("kernel_impl.hh").write_text(impl.read_text(errors="replace"))
         return 0
 
     # first pass: which arguments repeat across interpolator lookups?
@@ -79,7 +87,9 @@ def main() -> int:
 
     out: list[str] = []
     n_split = 0
-    for ln in lines:
+    for i, ln in enumerate(lines):
+        if i == len(impl_lines):
+            n_impl_out = len(out)
         # Complex flows emit three alternative bodies under #if <VERDICT>==2 / ==1 / #else. Those
         # branches are mutually exclusive, so an index hoisted in one is not in scope in another —
         # reset the emitted set at every preprocessor boundary and let each branch own its hoists.
@@ -110,7 +120,9 @@ def main() -> int:
 
     if args.out and not args.report:
         args.out.parent.mkdir(parents=True, exist_ok=True)
-        args.out.write_text("\n".join(out) + "\n")
+        if impl_lines:
+            args.out.with_name("kernel_impl.hh").write_text("\n".join(out[:n_impl_out]) + "\n")
+        args.out.write_text("\n".join(out[n_impl_out:]) + "\n")
     return 0
 
 

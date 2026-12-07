@@ -69,7 +69,7 @@ FORM_FLOWS=(
   gen_qcd_za3_form gen_qcd_za4_form gen_qcd_za3_147_form gen_zacbc_form
   gen_qcd_etapil_form gen_qcd_za_form gen_qcd_zq_form gen_qcd_zaqbq1_form
   gen_glu_quark_form gen_pion_quark_form gen_flavour_split_form
-  gen_ym_za4_form
+  gen_ym_za4_form gen_pinned_fund_form
   # deliberately NOT here: gen_qcd_aqbq147_form (~107 min before the symmetry lists) — add explicitly.
 )
 # NB these write to tests/refshim/*.hh, NOT tests/gen/*.hh, so `restore()` above does not revert them
@@ -178,6 +178,9 @@ DEFAULT_FLOWS=(
   gen_diagfuse_numeric
   # The SU(N) symmetric tensor ntSUNd (ctest dsym_num). Cheap, hand-built.
   gen_dsym_numeric
+  # FIXED (integer) colour and flavour indices, i.e. FunKit's colour-split propagator blocks
+  # (ctest flow_pinned_fund). Emits six kernels; its FORM twin is in FORM_FLOWS.
+  gen_pinned_fund
 )
 FLOWS=("$@")
 [[ ${#FLOWS[@]} -eq 0 ]] && FLOWS=("${DEFAULT_FLOWS[@]}")

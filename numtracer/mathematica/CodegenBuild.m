@@ -131,16 +131,16 @@ ntRelativePath[from_String, to_String] := Module[{f, t, common, rel},
 
 (* ---- per-flow numtrace manifest -------------------------------------------------------------
    Written beside the kernel headers and COMMITTED with them. Two jobs: the "generated" 0|1 switch
-   (emitting sets 0, the numtrace target sets 1 once built; a fresh clone has kernels but no gen/,
-   so timestamps cannot say this) and the metadata the offline build needs. One writer per file, so
-   parallel numtrace jobs never race. Paths are basenames relative to "gen_dir", itself relative to
-   the flow dir. *)
+   (an offline emission sets 0 and the numtrace target sets 1 once built, an online emission sets 1;
+   a fresh clone has kernels but no gen/, so timestamps cannot say this) and the metadata the offline
+   build needs. One writer per file, so parallel numtrace jobs never race. Paths are basenames
+   relative to "gen_dir", itself relative to the flow dir. *)
 
 ntWriteManifest[flowDir_String, spec_Association] := Module[
   {name = spec["Class"], ns = spec["Namespace"], genFile = spec["Generator"], tracesFile = spec["Traces"],
    unitFiles = spec["Units"], decor = spec["Decorator"], mainOpt = spec["MainOpt"],
    complexQ = spec["Complex"], probeFile = spec["Probe"], deviceTarget = spec["DeviceTarget"],
-   genDir, manifest},
+   genDir, manifest, file = FileNameJoin[{flowDir, ntManifestFile}]},
   genDir = DirectoryName[genFile];
   manifest = <|
     (* the flow's identity is its directory (flows/ZA4), not the kernel class name (ZA4_kernel) *)
@@ -168,13 +168,11 @@ ntWriteManifest[flowDir_String, spec_Association] := Module[
       "probe"         -> FileNameTake[probeFile],
       "verdict_macro" -> ntVerdictMacro[ns],
       "verdict"       -> ntVerdictFile|>]];
-  Export[FileNameJoin[{flowDir, ntManifestFile}], manifest, "JSON"];
-  FileNameJoin[{flowDir, ntManifestFile}]];
-
-(* Flip a manifest's switch to 1 — the flow's kernels are built and committed. The offline twin of
-   this lives in NumTracerNumtraceRun.cmake, run by the build once the generator has succeeded. *)
-ntMarkGenerated[manifestFile_String] := Module[{m = Import[manifestFile, "RawJSON"]},
-  Export[manifestFile, Append[m, "generated" -> 1], "JSON"]];
+  (* online emission: the switch is 1 and goes last, where earlier emissions put it, so a re-emitted
+     manifest stays byte-identical; offline, the build's mark step sets it in place *)
+  If[TrueQ[spec["Generated"]],
+    manifest = Append[manifest, "generated" -> 1]];
+  ntWriteAtomic[file, Export[#, manifest, "JSON"]&]];
 
 (* Locate the NumTracer C++ headers for the generator compile. In-tree the package sits in
    <repo>/numtracer/mathematica/ with the headers in ../include; installed (e.g. under

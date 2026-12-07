@@ -106,7 +106,7 @@ ntProbeSource[integrand_, args_, fillArgs_, angleDefs_, angleDecls_, nsHome_, he
         "template<int N, class T> static inline T powr(T x){ T r=T(1); int n=N<0?-N:N; for(int i=0;i<n;++i) r*=x; return N<0?T(1)/r:r; }\n",
         (* keepHeads KEEPS Max and Min, and unlike the kernel the probe has no `using namespace DiFfRG`
            to supply min/max, so they come from <algorithm> here. *)
-        "using std::pow; using std::sqrt; using std::sin; using std::cos; using std::tan; using std::exp; using std::log; using std::fma; using std::fabs; using std::min; using std::max;\n",
+        "using std::pow; using std::sqrt; using std::sin; using std::cos; using std::tan; using std::atan2; using std::exp; using std::log; using std::fma; using std::fabs; using std::min; using std::max;\n",
         With[{c = "std::complex<" <> $ntRealT <> ">"},
           "static inline " <> c <> " fma(const " <> c <> "&a,const " <> c <> "&b,const " <> c <> "&c){return a*b+c;}\n"],
         "template<class T> using complex = std::complex<T>;\n",
@@ -225,7 +225,15 @@ ntRunProbe[srcFile_String, tracesDir_String, verdictFile_ : None, macro_ : None]
    are byte-identical to the typed-out SU(N) tables — no Mathematica reimplementation of the algebra. *)
 ntFoldDiagColourNets::fail = "Diagonal colour-dressing helper `1` failed (rc=`2`):\n`3`";
 
+(* A flow with several colour-pinned quark lines has ~10^4 nets but only a few hundred distinct
+   strings, and one initialiser listing all of them overflows the compiler's parser stack. Equal
+   strings fold to equal polynomials, so only the distinct ones are compiled. *)
 ntFoldDiagColourNets[colnetStrs_, includeDir_] :=
+  Module[{distinct = DeleteDuplicates[colnetStrs]},
+    foldDistinctDiagColourNets[distinct, includeDir][[
+      Lookup[AssociationThread[distinct -> Range[Length[distinct]]], colnetStrs]]]];
+
+foldDistinctDiagColourNets[colnetStrs_, includeDir_] :=
   Module[{cxx = resolveGenCxx[], src, cppFile, bin, rc, out, lines, num},
     num[s_] := ToExpression[StringReplace[s, {"e+" -> "*^", "e-" -> "*^-", "e" -> "*^"}]];
     src =

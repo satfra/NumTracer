@@ -167,6 +167,6 @@ ntGroupKernel[fronts_List, className_String, consts_List, multiReturn_String, sh
               o["RegulatorAlias"], If[complexQ, {ntReImAccessors[o["Decorator"]]}, {}]],
             "}", "using " <> o["KernelNamespace"] <> "::" <> className <> ";"}],
         First[tracesIncludes], o["KernelNamespace"], o["SupportNamespace"], complexQ];
-    ntExportCpp[kernelFile, header];
+    ntExportKernel[kernelFile, header];
     Print["wrote group kernel: ", kernelFile, " (", n, " outputs)"];
     kernelFile]];

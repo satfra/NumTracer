@@ -17,6 +17,8 @@ version must take the coefficients from NumTracer's exact polynomials instead.
 
 Usage: emit_tables.py <flow_dir> <out_dir> [--balance B] [--scale NAME]
   A trace is tabulated when its inline flop count exceeds B * 4 * (n1-n0+1) (bytes read per node); default B = 1.
+  A split flow (kernel.hh declares kernel()/post(), kernel_impl.hh defines them) keeps that layout: kernel_impl.hh is
+  copied, and kernel.hh gets the tabulated functions, defined in the class.
 """
 from __future__ import annotations
 
@@ -157,6 +159,17 @@ def find_function(text, header_re):
     raise ValueError("unbalanced")
 
 
+def in_class(impl, kh, name):
+    """The out-of-class definition of member `name` in kernel_impl.hh, written as the in-class definition."""
+    s0, s1 = find_function(impl, rf"\b\w+<[^<>\n]*>::{name}\(")
+    text = impl[s0:s1]
+    class_head = re.search(r"(template\s*<[^>]*>)\s*(?:class|struct)\b", kh).group(1)
+    if text.startswith(class_head + "\n"):  # a member template keeps its own head, the class's goes
+        text = text[len(class_head) + 1:]
+    text = re.sub(rf"\b\w+<[^<>\n]*>::{name}\(", f"{name}(", text, count=1)
+    return text.replace(f"KOKKOS_INLINE_FUNCTION auto {name}(", f"static KOKKOS_INLINE_FUNCTION auto {name}(", 1)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("flow_dir", type=Path)
@@ -167,6 +180,8 @@ def main():
 
     khh = (a.flow_dir / "kernels.hh").read_text()
     kh = (a.flow_dir / "kernel.hh").read_text()
+    # a split flow declares kernel() and post() in kernel.hh and defines them in kernel_impl.hh
+    impl = (a.flow_dir / "kernel_impl.hh").read_text() if (a.flow_dir / "kernel_impl.hh").exists() else None
     ns = re.search(r"namespace DiFfRG \{ namespace (\w+) \{", khh).group(1)
     slots, traces = analyse.parse(str(a.flow_dir / "kernels.hh"))
     rad, inv, other = analyse.classify(slots)
@@ -327,7 +342,7 @@ def main():
 
     # ---- kernel.hh ----
     tabbed = {t[0] for t in tab}
-    sig = re.search(r"static KOKKOS_INLINE_FUNCTION auto kernel\((.*?)\)\s*\n", kh).group(1)
+    sig = re.search(r"static KOKKOS_INLINE_FUNCTION auto kernel\((.*?)\);?\s*\n", kh).group(1)
     params = [p.strip() for p in sig.split(",")]
     fl = [p for p in params if p.startswith("const float&")]
     names = [p.split("&")[1].strip() for p in fl]
@@ -355,17 +370,27 @@ def main():
             fn_text = fn_text.replace(f"DiFfRG::{ns}::{t}(fenv)", f"DiFfRG::{ns}::r{t}(row_, stride_, fenv, _ts, _tr, _tkle)")
         return fn_text
 
-    k0, k1 = find_function(kh, r"static KOKKOS_INLINE_FUNCTION auto kernel\(")
-    extra = tab_fn + tabify(kh[k0:k1], "kernel") + "\n"
-    pp = find_function(kh, r"static KOKKOS_INLINE_FUNCTION auto post\(")
-    if pp:
-        extra += tabify(kh[pp[0]:pp[1]], "post") + "\n"
-    end = pp[1] if pp else k1
+    if impl is None:
+        k0, k1 = find_function(kh, r"static KOKKOS_INLINE_FUNCTION auto kernel\(")
+        extra = tab_fn + tabify(kh[k0:k1], "kernel") + "\n"
+        pp = find_function(kh, r"static KOKKOS_INLINE_FUNCTION auto post\(")
+        if pp:
+            extra += tabify(kh[pp[0]:pp[1]], "post") + "\n"
+        end = pp[1] if pp else k1
+    else:
+        # the tabulated functions follow the declaration of post(), else of kernel()
+        extra = tab_fn + tabify(in_class(impl, kh, "kernel"), "kernel") + "\n"
+        pp = re.search(r"static KOKKOS_INLINE_FUNCTION auto post\([^;]*\);", kh)
+        if pp:
+            extra += tabify(in_class(impl, kh, "post"), "post") + "\n"
+        end = (pp or re.search(r"static KOKKOS_INLINE_FUNCTION auto kernel\([^;]*\);", kh)).end()
     new_kh = kh[:end] + "\n" + extra + kh[end:]
 
     a.out_dir.mkdir(parents=True, exist_ok=True)
     (a.out_dir / "kernels.hh").write_text(new_khh)
     (a.out_dir / "kernel.hh").write_text(new_kh)
+    if impl is not None:
+        (a.out_dir / "kernel_impl.hh").write_text(impl)
 
 
 if __name__ == "__main__":

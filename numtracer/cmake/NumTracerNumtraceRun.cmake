@@ -201,7 +201,9 @@ elseif(MODE STREQUAL "mark")
   endif()
   file(READ "${MANIFEST}" _json)
   string(JSON _json SET "${_json}" "generated" 1)
-  file(WRITE "${MANIFEST}" "${_json}")
+  # through a temporary renamed over the manifest, so a build killed mid-write cannot truncate it
+  file(WRITE "${MANIFEST}.tmp" "${_json}")
+  file(RENAME "${MANIFEST}.tmp" "${MANIFEST}")
   message(STATUS "NumTracer: ${MANIFEST} -> generated: 1")
 
 else()

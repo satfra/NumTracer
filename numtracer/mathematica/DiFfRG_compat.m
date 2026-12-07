@@ -65,6 +65,20 @@ ntReportDiFfRG[name_String, flowDir_, lines_List] :=
     wrote
   ];
 
+(* ---- kernel.hh and kernel_impl.hh ------------------------------------------------------------
+   DiFfRG's scaffold declares the kernel's member functions in kernel.hh and defines them in kernel_impl.hh,
+   which only the sources that evaluate the kernel include (DiFfRG`CodeTools`MakeKernel`SplitKernelHeader).
+   A traced kernel that replaces a scaffold's is split the same way; any other kernel header is written
+   whole. kernel_impl.hh goes last, so an emission killed in between leaves the scaffold's bodies, never
+   stale traced ones; with an #error in the scaffold's "KernelBody", that flow does not compile. *)
+ntExportKernel[kernelFile_String, header_String] :=
+  With[{implFile = FileNameJoin[{DirectoryName[kernelFile], "kernel_impl.hh"}]},
+    If[FileExistsQ[implFile] && DownValues[DiFfRG`CodeTools`MakeKernel`SplitKernelHeader] =!= {},
+      With[{split = DiFfRG`CodeTools`MakeKernel`SplitKernelHeader[header]},
+        ntExportCpp[kernelFile, split[[1]]];
+        ntExportCpp[implFile, split[[2]]]],
+      ntExportCpp[kernelFile, header]]];
+
 (* Resolve the "MatsubaraVar" option to a symbol name (or None). Automatic follows DiFfRG's own
    convention — the Matsubara frequency is the LAST integration variable, which is what MakeKernel
    reads for its "MatsubaraEven" option — so a flow declaring
@@ -127,6 +141,25 @@ ntFlowDir[Automatic] :=
       ]
     ]
   ];
+
+(* ---- emission guard ------------------------------------------------------------------------
+   A session killed from outside runs no cleanup, so from the start of an emission until the traced
+   kernel is in place the flow holds this #error: first in kernel.hh, then in the body of DiFfRG's
+   scaffold (MakeKernel's "KernelBody", in kernel_impl.hh), which would otherwise compile into a kernel
+   that returns 0. *)
+ntUnfinishedKernel[what_String] :=
+  "#error NumTracer emission of " <> what <> " did not finish (aborted or killed); this kernel.hh is not a traced kernel. Re-run the emission.";
+
+(* The start of an emission: kernel.hh becomes the #error stub, then the manifests of an earlier emission
+   in `manifestDirs` are removed, so that none can pass for this one. A kill between the two leaves the stub
+   next to an earlier manifest: a flow that does not build. *)
+ntBeginEmission[kernelFile_String, what_String, manifestDirs_List] := (
+  ntExportCpp[kernelFile, ntUnfinishedKernel[what] <> "\n"];
+  Scan[
+    With[{f = FileNameJoin[{#, ntManifestFile}]},
+      If[FileExistsQ[f],
+        DeleteFile[f]]]&,
+    manifestDirs]);
 
 (* ============================================================================================
    MakeNTKernelDiFfRG — scaffold + numeric kernel emission for one flow.
@@ -252,7 +285,7 @@ MakeNTKernelDiFfRG::kfirst = "\"Parameters\" must start with k: the kernel takes
 MakeNTKernelDiFfRG::mixtype = "Parameters declare more than one interpolator type `1`; emitting the dressing parameters as template parameters.";
 
 (* ---- k-only lookup hoisting: patch the DiFfRG-generated wrappers ---------------------------
-   When MakeNTKernel hoisted M loop-constant dressing lookups ("HoistCount" of ntMakeNTKernel, see
+   When MakeNTKernel hoisted M loop-constant dressing lookups (passed to $ntBeforeManifest, see
    "HoistLoopConstLookups" in CodegenKernel.m), the kernel signature carries M trailing `const double&
    nthk<i>` parameters and the kernel class a static host evaluator ntHoisted(k, scalars...,
    dressings...). The integrator forwards its args... verbatim into the kernel call, so the ONLY
@@ -290,7 +323,7 @@ ntPatchHoistWrappers[kernelDir_String, name_String, m_Integer] :=
         StringContainsQ[hdrTxt, "(const auto&...t)"],
           Null,(* already by-reference *)
         hdrPatched =!= hdrTxt,
-          Export[hdr, hdrPatched, "Text"],
+          ntWriteAtomic[hdr, Export[#, hdrPatched, "Text"]&],
         True,
           Print["[NumTracer] ", name, ": note — tuple-forwarder pattern not found in ",
             hdr, "; the hoisted-lookup host evaluation may receive interpolator copies (a cost, ",
@@ -310,7 +343,7 @@ ntPatchHoistWrappers[kernelDir_String, name_String, m_Integer] :=
         RegularExpression["(integrator\\w*)\\.get\\(dest,((?:\\s*\\w+,)*?)\\s*k,\\s*(.*?)\\);"] :>
           "const auto _nth = " <> kcls <> "::ntHoisted(k, $3);\n  $1.get(dest,$2 k, $3, " <> idxs <> ");"}];
       If[patched =!= txt,
-        Export[f, patched, "Text"];
+        ntWriteAtomic[f, Export[#, patched, "Text"]&];
         nPatched++,
         AppendTo[unpatched, FileNameTake[f]]],
       {f, files}];
@@ -385,7 +418,7 @@ MakeNTKernelDiFfRG[ntk_NTKernel, constExpr_ /; Head[constExpr] =!= Rule && Head[
   MakeNTKernelDiFfRG[ntk, "Constant" -> constExpr, opts];
 
 MakeNTKernelDiFfRG[ntk_NTKernel, opts : OptionsPattern[]] :=
-  Module[{computeType, name, nsTag, params, parameterOrder, dress, dressTys, hoistableQ, shareIdxOpt, hoistOpt, hoistCount, diffrgOpts, ntOpts, scalarParams, adParams, device, decor, body, flowDir, genDir, kernelDir, genFile, kernelFile, tracesFile},
+  Module[{computeType, name, nsTag, params, parameterOrder, dress, dressTys, hoistableQ, shareIdxOpt, hoistOpt, diffrgOpts, ntOpts, scalarParams, adParams, device, decor, body, flowDir, genDir, kernelDir, genFile, kernelFile, tracesFile},
     computeType = OptionValue["ComputeType"];
     If[OptionValue["ctype"] =!= Automatic,
       Message[MakeNTKernelDiFfRG::ctypedeprecated, ToString[OptionValue["ctype"], InputForm]];
@@ -473,14 +506,17 @@ MakeNTKernelDiFfRG[ntk_NTKernel, opts : OptionsPattern[]] :=
     genFile = FileNameJoin[{genDir, "gen_" <> nsTag <> "_num.cpp"}];
     kernelFile = FileNameJoin[{kernelDir, "kernel.hh"}];
     tracesFile = FileNameJoin[{kernelDir, "kernels.hh"}];
-(* (1) DiFfRG scaffold FIRST: lays down flows/<name>/ incl. the integrator TUs + a placeholder kernel.hh.
-   Its per-file Prints are captured and replaced by one NumTracer line (see ntReportDiFfRG).
+    ntBeginEmission[kernelFile, "flow \"" <> name <> "\"", {kernelDir}];
+(* (1) DiFfRG scaffold: lays down flows/<name>/ incl. the integrator TUs + a placeholder kernel.hh that
+   carries the #error of ntUnfinishedKernel. Its per-file Prints are captured and replaced by one
+   NumTracer line (see ntReportDiFfRG).
 
    flowDir is BLOCKED across the call: MakeKernel has no output-directory option and writes to
    DiFfRG`CodeTools`Directory`flowDir, so otherwise "FlowDirectory" would redirect only step (2)
    while the `body = 0.` placeholder overwrote the same-named flow in the session's flow tree. *)
     diffrgOpts = {
       "Name" -> name,
+      "KernelBody" -> ntUnfinishedKernel["flow \"" <> name <> "\""],
       "Integrator" -> OptionValue["Integrator"],
       "d" -> OptionValue["d"],
       "AD" -> OptionValue["AD"],
@@ -499,12 +535,12 @@ MakeNTKernelDiFfRG[ntk_NTKernel, opts : OptionsPattern[]] :=
     Internal`InheritedBlock[{DiFfRG`CodeTools`Directory`flowDir},
       DiFfRG`CodeTools`Directory`flowDir = flowDir;
       ntReportDiFfRG[name, flowDir, Last @ ntCapturePrint[DiFfRG`CodeTools`MakeKernel`MakeKernel[body, Sequence @@ diffrgOpts]]]];
-(* (2) NumTracer overwrites kernel.hh + writes kernels.hh with the real, numerically-traced kernel.
+(* (2) NumTracer overwrites kernel.hh + writes kernels.hh with the real, numerically-traced kernel, and
+   (3) wires the hoisted k-only lookups through the scaffold's wrapper TUs (ntPatchHoistWrappers, run
+   before the manifest through $ntBeforeManifest; a no-op when none are hoisted).
 
-   Guarded: if step (2) does not complete, step (1)'s placeholder kernel.hh (body `0.`) would stay
-   on disk as valid C++ contributing a silent ZERO. So on any non-completion it is replaced by a
-   `#error` naming the flow. The manifest is not written either (MakeNTKernel writes it last). *)
-    hoistCount = 0;
+   An abort inside the session is caught and writes the #error kernel.hh again: it may come after the
+   traced kernel.hh was written (e.g. from the wrapper patch). The manifest is written last. *)
     ntOpts = {
       "ComputeType" -> computeType,
       "Name" -> name <> "_kernel",
@@ -541,17 +577,14 @@ MakeNTKernelDiFfRG[ntk_NTKernel, opts : OptionsPattern[]] :=
       "SupportNamespace" -> "DiFfRG",
       "RegulatorTemplate" -> True,
       "RegulatorAlias" -> True};
-    If[TrueQ @ CheckAbort[
-         hoistCount = ntMakeNTKernel[ntk, genFile, kernelFile, tracesFile, Sequence @@ ntOpts]["HoistCount"];
+    If[!TrueQ @ CheckAbort[
+         Block[{$ntBeforeManifest = Function[m, If[m > 0, ntPatchHoistWrappers[kernelDir, name, m]]]},
+           ntMakeNTKernel[ntk, genFile, kernelFile, tracesFile, Sequence @@ ntOpts]];
          True,
          False],
-      Null,
-      Export[kernelFile, "#error NumTracer generation for flow \"" <> name <> "\" did not complete; this kernel.hh is the DiFfRG placeholder (body 0.), not a traced kernel. Re-run the generation and fix the reported error.\n", "Text"];
+      ntExportCpp[kernelFile, ntUnfinishedKernel["flow \"" <> name <> "\""] <> "\n"];
       Print["[NumTracer] ", name, ": generation ABORTED — ", kernelFile, " poisoned with #error so the build cannot silently use the zero placeholder."];
       Abort[]];
-(* (3) wire the hoisted k-only lookups through the scaffold's wrapper TUs (no-op when none). *)
-    If[hoistCount > 0,
-      ntPatchHoistWrappers[kernelDir, name, hoistCount]];
     kernelFile
   ];
 
@@ -593,12 +626,16 @@ MakeNTKernelGroupDiFfRG[ntks : {__NTKernel}, opts : OptionsPattern[]] :=
     genDir = OptionValue["GenDirectory"] /. Automatic :> FileNameJoin[{FileNameDrop[flowDir, -1], "gen"}];
     Scan[If[!DirectoryQ[#], CreateDirectory[#, CreateIntermediateDirectories -> True]]&, {flowDir, groupDir, genDir}];
 
-    (* (1) the DiFfRG scaffold: the integrator class, map()/get() wrappers and a placeholder kernel.hh *)
+    kernelFile = FileNameJoin[{groupDir, "kernel.hh"}];
+    ntBeginEmission[kernelFile, "kernel group \"" <> name <> "\"", Map[FileNameJoin[{groupDir, #}]&, outputs]];
+    (* (1) the DiFfRG scaffold: the integrator class, map()/get() wrappers and a placeholder kernel.hh carrying the
+       #error of ntUnfinishedKernel *)
     Internal`InheritedBlock[{DiFfRG`CodeTools`Directory`flowDir},
       DiFfRG`CodeTools`Directory`flowDir = flowDir;
       ntReportDiFfRG[name, flowDir, Last @ ntCapturePrint[
         DiFfRG`CodeTools`MakeKernel`MakeKernelGroup[Map[{0., 0., #}&, outputs],
-          "Name" -> name, "Integrator" -> OptionValue["Integrator"], "d" -> OptionValue["d"], "AD" -> OptionValue["AD"],
+          "Name" -> name, "KernelBody" -> ntUnfinishedKernel["kernel group \"" <> name <> "\""],
+          "Integrator" -> OptionValue["Integrator"], "d" -> OptionValue["d"], "AD" -> OptionValue["AD"],
           "ComputeType" -> computeType, "Device" -> OptionValue["Device"], "Type" -> OptionValue["Type"],
           "Parameters" -> params, "IntegrationVariables" -> OptionValue["IntegrationVariables"],
           "Coordinates" -> OptionValue["Coordinates"], "CoordinateArguments" -> OptionValue["CoordinateArguments"],
@@ -633,7 +670,6 @@ MakeNTKernelGroupDiFfRG[ntks : {__NTKernel}, opts : OptionsPattern[]] :=
       "DecayingRegulators" -> OptionValue["DecayingRegulators"], "MatsubaraFiniteExtent" -> OptionValue["MatsubaraFiniteExtent"],
       "RuntimeInclude" -> None, "ExtraIncludes" -> {"DiFfRG/physics/interpolation.hh", "DiFfRG/physics/physics.hh"},
       "KernelNamespace" -> "DiFfRG", "SupportNamespace" -> "DiFfRG", "RegulatorTemplate" -> True, "RegulatorAlias" -> True}];
-    kernelFile = FileNameJoin[{groupDir, "kernel.hh"}];
     If[!TrueQ @ CheckAbort[
         fronts = Table[
           With[{dir = FileNameJoin[{groupDir, outputs[[j]]}]},
@@ -648,7 +684,7 @@ MakeNTKernelGroupDiFfRG[ntks : {__NTKernel}, opts : OptionsPattern[]] :=
             groupDir, kernelFile]];
         True,
         False],
-      Export[kernelFile, "#error NumTracer generation for kernel group \"" <> name <> "\" did not complete; this kernel.hh is the DiFfRG placeholder, not a traced kernel.\n", "Text"];
+      ntExportCpp[kernelFile, ntUnfinishedKernel["kernel group \"" <> name <> "\""] <> "\n"];
       Print["[NumTracer] ", name, ": generation ABORTED — ", kernelFile, " poisoned with #error."];
       Abort[]];
     kernelFile

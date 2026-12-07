@@ -157,6 +157,14 @@ Three details:
 * Components with **neither a rule nor a `Default` are dropped**. That is a convenience and a trap:
   a typo in a component index silently removes that component instead of erroring.
 
+FunKit's split spelling, one block per component with a fixed integer index,
+`Σ_c deltaFundCol[i, c] deltaFundCol[c, j] x_c` (likewise `deltaFundFlav` / `deltaFlavFundGen`),
+reaches the same head: `FromFunKit` reads block `c` as the projector `c -> 1` and merges the blocks
+of one tensor structure into `ntSUNDiagFund[N, i, j, {1 -> x1, 2 -> x2, ...}]`. A Cartan generator
+with a fixed adjoint index (`TCol[3, i, j]`, `TCol[8, i, j]`) becomes its diagonal the same way. A
+fixed index with no such form (a lone fixed leg, an off-diagonal generator element, any other fixed
+adjoint index) aborts.
+
 ## Possibilities for extensions
 
 1. **Two groups, one dressed.** Put a diagonal SU(2) flavour delta and a plain SU(3) colour loop in

@@ -145,6 +145,9 @@ def census_flow(flow_dir: Path) -> dict:
 
     if wrapper.exists():
         wtext = wrapper.read_text(errors="replace")
+        # a split flow defines the kernel bodies in kernel_impl.hh
+        if (flow_dir / "kernel_impl.hh").exists():
+            wtext += (flow_dir / "kernel_impl.hh").read_text(errors="replace")
         wlines = wtext.splitlines()
         row["interp_calls"] = len(set(re.findall(r"\b_interp\d+\b", wtext)))
         wt_total, wt_distinct = _transcendental_census(wlines)
