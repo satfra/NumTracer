@@ -1,0 +1,66 @@
+# Build the documentation site (Doxygen + doxysphinx + Sphinx) on every change that can affect it,
+# and publish it to GitHub Pages from main.
+name: Docs
+
+on:
+  push:
+    branches: [main]
+    paths: ["numtracer/documentation/**", "numtracer/include/**", "Tutorials/**", ".github/workflows/docs.yml"]
+  pull_request:
+    paths: ["numtracer/documentation/**", "numtracer/include/**", "Tutorials/**", ".github/workflows/docs.yml"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  DOXYGEN_VERSION: "1.18.0"
+
+jobs:
+  build:
+    runs-on: ubuntu-26.04
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Install Graphviz and Doxygen
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends graphviz
+          tag="Release_${DOXYGEN_VERSION//./_}"
+          curl -fsSL "https://github.com/doxygen/doxygen/releases/download/${tag}/doxygen-${DOXYGEN_VERSION}.linux.bin.tar.gz" \
+            | tar -xz -C "$RUNNER_TEMP"
+          echo "$RUNNER_TEMP/doxygen-${DOXYGEN_VERSION}/bin" >> "$GITHUB_PATH"
+
+      # doxysphinx supports Python 3.9-3.12 only.
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: numtracer/documentation/requirements.txt
+
+      - name: Install Python packages
+        run: pip install -r numtracer/documentation/requirements.txt
+
+      - name: Build site
+        run: bash numtracer/documentation/build.sh "$RUNNER_TEMP/docs"
+
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: ${{ runner.temp }}/docs/html
+
+  deploy:
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-26.04
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: pages
+      cancel-in-progress: false
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v5

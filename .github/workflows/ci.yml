@@ -1,0 +1,46 @@
+# Build the library and run the ctest suite against the committed kernels in numtracer/tests/gen.
+# The Wolfram unit tests and the codegen regeneration need a Wolfram kernel and FunKit, so they are
+# not registered on the runner; -LE keeps them out even if one were present.
+name: CI
+
+on:
+  push:
+    branches: [main]
+    paths-ignore: ["docs/**", "numtracer/documentation/**", "**/*.md"]
+  pull_request:
+    paths-ignore: ["docs/**", "numtracer/documentation/**", "**/*.md"]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  build-test:
+    name: ${{ matrix.name }}
+    runs-on: ubuntu-26.04
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { name: gcc-15, cxx: g++-15 }
+          - { name: clang-22, cxx: clang++-22 }
+    steps:
+      - uses: actions/checkout@v7
+
+      - name: Configure
+        run: >
+          cmake -S numtracer -B build
+          -DCMAKE_BUILD_TYPE=Release
+          -DCMAKE_CXX_COMPILER=${{ matrix.cxx }}
+          -DNUMTRACER_INSTALL_MATHEMATICA=OFF
+          -DNUMTRACER_TEST_ON_INSTALL=OFF
+
+      - name: Build
+        run: cmake --build build --parallel "$(nproc)"
+
+      - name: Test
+        run: ctest --test-dir build --output-on-failure -LE "wolfram|codegen" --parallel "$(nproc)"

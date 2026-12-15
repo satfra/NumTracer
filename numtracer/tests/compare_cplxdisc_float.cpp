@@ -33,7 +33,8 @@ int main()
   double maxAbsErr = 0, maxAbs = 0;
   for (int i = 0; i < 200000; ++i) {
     const float l1 = Ul(rng), cos1 = Uc(rng), cos2 = Uc(rng), p = Ul(rng);
-    const double a = cplxdisc_oracle(l1, cos1, cos2, p);
+    const double a = cplxdisc_oracle(static_cast<double>(l1), static_cast<double>(cos1),
+                                     static_cast<double>(cos2), static_cast<double>(p));
     const float n = Num::kernel(l1, cos1, cos2, p);
     maxAbsErr = std::max(maxAbsErr, std::fabs(static_cast<double>(n) - a));
     maxAbs = std::max(maxAbs, std::fabs(a));
