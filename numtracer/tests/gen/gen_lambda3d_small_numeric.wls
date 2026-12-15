@@ -11,9 +11,7 @@
    NOTHING was covered: minted radical symbols, a wider Poly symbol space, +/- duplicated momentum
    bases, and dressed+complex traces. See tests/qcd_lambda3d_setup.m for the physics content.
 
-   TWO KERNELS are emitted, in SEPARATE directories (the imaginary-part probe writes ONE
-   numtrace_verdict.hh per directory, fopen "w" — two complex kernels in one directory would
-   clobber each other's verdict macro, and tests/gen's own verdict file belongs to zaqbq7_147):
+   TWO KERNELS are emitted, each in its own directory:
 
        tests/gen/lambda3d/        the flow, dedup ON   (the Lambda3DSmall_num files)
        tests/gen/lambda3d_ref/    the control, dedup OFF (Lambda3DSmallRef_num, NT_GEN_NO_DEDUP)

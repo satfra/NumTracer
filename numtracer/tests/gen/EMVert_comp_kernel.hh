@@ -15,7 +15,7 @@ namespace numtracer_kernels
       using namespace numtracer::compute;
       double fenv[(numtracer_kernels::emvert_comp::nenv) > 0 ? (numtracer_kernels::emvert_comp::nenv) : 1];
       numtracer_kernels::emvert_comp::fill(fenv, p01, p02, p03, p, f0, l1, cos1, phi);
-      return fma(-1., numtracer_kernels::emvert_comp::tr1(fenv), numtracer_kernels::emvert_comp::tr0(fenv));
+      return fma(-1., numtracer_kernels::emvert_comp::tr0(fenv), numtracer_kernels::emvert_comp::tr1(fenv));
     }
 
     static inline auto constant(const double& p)

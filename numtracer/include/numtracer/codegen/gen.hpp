@@ -260,11 +260,15 @@ namespace numtracer::inline network
   ///        unit that calls them; nvcc compiles every non-template function it sees, called or not.
   inline constexpr const char *kLazyPrefix = "template <int = 0> ";
 
+  /// @brief True if both roots of @p p are structural zeros: the trace is identically zero.
+  inline bool zero_program(const GenProg &p) { return p.root < 0 && p.rootIm < 0; }
+
   // Code-printing entry points, ODR-used by the generator TU: declared always, defined once
   // (library TU / header-only build). See core/export.hpp.
   NUMTRACER_FUNC void emit_cpp(std::ostream &out, const GenProg &p, const std::string &name,
                                const std::string &decor = "static inline");
   NUMTRACER_FUNC void emit_env_layout(std::ostream &out, const GlobalEnv &g);
+  NUMTRACER_FUNC void emit_zero_type(std::ostream &out);
 
 #if NUMTRACER_DEFINE_BODIES
   namespace edetail
@@ -540,6 +544,12 @@ namespace numtracer::inline network
   ///        for a device-callable kernel); the default keeps the emitted bytes unchanged.
   NUMTRACER_FUNC void emit_cpp(std::ostream &out, const GenProg &p, const std::string &name, const std::string &decor)
   {
+    // An identically zero trace returns nt_zero_t (see emit_zero_type), so the term it multiplies folds away.
+    if (zero_program(p)) {
+      out << kLazyPrefix << decor << " nt_zero_t " << name << "([[maybe_unused]] const " << codegen::emit_real_type()
+          << " *f) {\n  return {};\n}\n";
+      return;
+    }
     // Per-function inline decision: see @ref edetail::eff_decor. `__attribute__((noinline))` is
     // honoured by both g++ and nvcc; fill()/powr stay inline.
     const std::string effDecor = edetail::eff_decor(decor, p.ins.size());
@@ -567,16 +577,72 @@ namespace numtracer::inline network
     }
     const char *realT = codegen::emit_real_type();
     out << kLazyPrefix << effDecor << " " << realT << " " << name << "([[maybe_unused]] const " << realT << " *f) {\n";
-    if (p.root < 0) {
-      out << "  return " << edetail::zero_literal() << ";\n}\n";
-      return;
-    }
     out << std::setprecision(17);
     for (std::size_t i = 0; i < p.ins.size(); ++i)
       edetail::emit_stmt(out, p.ins, i, pl);
     out << "  return ";
     opnd(p.root);
     out << ";\n}\n";
+  }
+
+  /// @brief Print the definition of nt_zero_t, the value of an identically zero trace, at global scope. It is
+  ///        guarded, so the traces headers of several flows can share one translation unit, and the traces
+  ///        header stays self-contained: the probe and the consumers compile it without NumTracer's include path.
+  NUMTRACER_FUNC void emit_zero_type(std::ostream &out)
+  {
+    out << R"NTZERO(#ifndef NUMTRACER_NT_ZERO_T
+#define NUMTRACER_NT_ZERO_T
+#include <type_traits>
+// nt_zero_t: the value of a trace that is identically zero. Arithmetic with it folds at compile time
+// (x * 0 -> 0, x + 0 -> x, fma(a, 0, c) -> c), so the term it multiplies is dropped together with every
+// dressing lookup only that term reads; where a number is required it converts to 0.
+#if defined(__CUDACC__) || defined(__HIPCC__)
+#define NUMTRACER_ZERO_FN __host__ __device__ constexpr
+#else
+#define NUMTRACER_ZERO_FN constexpr
+#endif
+namespace numtracer::zero_trace
+{
+  struct nt_zero_t {
+    NUMTRACER_ZERO_FN operator double() const { return 0.; }
+    NUMTRACER_ZERO_FN nt_zero_t real() const { return {}; }
+    NUMTRACER_ZERO_FN nt_zero_t imag() const { return {}; }
+  };
+  NUMTRACER_ZERO_FN nt_zero_t operator+(nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator-(nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator+(nt_zero_t, nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator-(nt_zero_t, nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator*(nt_zero_t, nt_zero_t) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN T operator+(const T &a, nt_zero_t) { return a; }
+  template <class T> NUMTRACER_ZERO_FN T operator+(nt_zero_t, const T &a) { return a; }
+  template <class T> NUMTRACER_ZERO_FN T operator-(const T &a, nt_zero_t) { return a; }
+  template <class T> NUMTRACER_ZERO_FN auto operator-(nt_zero_t, const T &a) { return -a; }
+  template <class T> NUMTRACER_ZERO_FN nt_zero_t operator*(const T &, nt_zero_t) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN nt_zero_t operator*(nt_zero_t, const T &) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN nt_zero_t operator/(nt_zero_t, const T &) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN T &operator+=(T &a, nt_zero_t) { return a; }
+  template <class T> NUMTRACER_ZERO_FN T &operator-=(T &a, nt_zero_t) { return a; }
+  template <class A, class C> NUMTRACER_ZERO_FN C fma(const A &, nt_zero_t, const C &c) { return c; }
+  template <class B, class C> NUMTRACER_ZERO_FN C fma(nt_zero_t, const B &, const C &c) { return c; }
+  template <class C> NUMTRACER_ZERO_FN C fma(nt_zero_t, nt_zero_t, const C &c) { return c; }
+  template <int n>
+    requires(n > 0)
+  NUMTRACER_ZERO_FN nt_zero_t powr(nt_zero_t) { return {}; }
+} // namespace numtracer::zero_trace
+// No common type with anything else: templates that name std::common_type_t<R1, R2> in their signature, such as
+// Kokkos::complex's operator*(complex<R1>, R2), would otherwise be viable through the conversion to double and tie
+// with the overloads above.
+template <class T>
+  requires std::is_same_v<T, std::decay_t<T>>
+struct std::common_type<T, numtracer::zero_trace::nt_zero_t> {};
+template <class T>
+  requires std::is_same_v<T, std::decay_t<T>>
+struct std::common_type<numtracer::zero_trace::nt_zero_t, T> {};
+template <> struct std::common_type<numtracer::zero_trace::nt_zero_t, numtracer::zero_trace::nt_zero_t> {
+  using type = numtracer::zero_trace::nt_zero_t;
+};
+#endif
+)NTZERO";
   }
 
   /// @brief Print the shared env layout as a comment (which `f[i]` is which symbol) so the codegen /

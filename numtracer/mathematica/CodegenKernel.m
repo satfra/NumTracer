@@ -20,11 +20,14 @@ ntKokkosDecor[d_] := d;
 ntKokkosStubDefs = "#define KOKKOS_INLINE_FUNCTION inline\n#define KOKKOS_FORCEINLINE_FUNCTION \
 inline\n#define KOKKOS_FUNCTION\n#define __host__\n#define __device__\n";
 
+(* the regulator functions a kernel body calls *)
+$ntRegulatorHeads = {"RB", "RF", "RBdot", "RFdot", "dq2RB", "dq2RF"};
+
 (* regulator wrappers, prefixed with the user-chosen decorator (default plain "static inline";
    pass e.g. "Decorator" -> "static KOKKOS_INLINE_FUNCTION" for device-callable kernels).
    Emitted ONLY under "RegulatorTemplate" -> True (the fRG/DiFfRG shape); see ntKernelClass. *)
 ntRegulatorWrappers[decor_] :=
-  StringRiffle[(decor <> " auto " <> # <> "(const auto &k2, const auto &p2) { return REG::" <> # <> "(k2, p2); }")& /@ {"RB", "RF", "RBdot", "RFdot", "dq2RB", "dq2RF"}, "\n"];
+  StringRiffle[(decor <> " auto " <> # <> "(const auto &k2, const auto &p2) { return REG::" <> # <> "(k2, p2); }")& /@ $ntRegulatorHeads, "\n"];
 
 (* Real/imag accessors for the kernel class and the probe. They may be applied to an autodiff-typed
    integrand ("ComplexEndProjection"), so they are type-PRESERVING: a hard `-> double` would drop the
@@ -53,6 +56,7 @@ ntReImAccessors[decor_] :=
    and render the atoms and bodies with the ntglk values in place of the calls. Sharing an index is
    legal only between interpolators on one grid: by default that means one interpolator (all its
    lookups at <x> share the transform), "SharedGrids" -> {{ZA3, ZAcbc, ...}, ...} declares groups.
+   Regulator calls RF(k^2, q^2), ... are shared as values always, also without "ShareInterpolatorIndex".
    Applied only where code is rendered (ntKernelPreamble, ntKernelFn), never to the integrand the probe,
    the evenness proof and the finite-extent classification read: those need the calls, a hidden
    ZQ[f0 + p0] would look even in f0. *)
@@ -60,17 +64,32 @@ ntGridOf[d_, groups_List] :=
   With[{nm = ntParamName[d]},
     Replace[FirstPosition[groups, g_List /; MemberQ[ntParamName /@ g, nm], None, {1}], None -> nm]];
 
+(* The use counts of ntShareGridLookups (occurrences in the atoms + whether the integrand has it) from ONE pass
+   over each, keyed exactly: a per-call Count/FreeQ costs (#calls) x (expression size). Exact keys and the
+   pattern match behind Count/FreeQ differ only for spellings that SameQ conflates (machine reals one ulp
+   apart); if any exist, the counts come from Count/FreeQ per call. *)
+ntLookupUses[calls_List, drAtoms_, integrand_, callPat_] :=
+  Module[{cnt = Counts[Cases[drAtoms, callPat, {0, Infinity}]], seen = Counts[Cases[integrand, callPat, {0, Infinity}]],
+          all},
+    all = Join[Keys[cnt], Keys[seen]];
+    If[Length[Counts[all]] =!= Length[DeleteDuplicates[all]] || Length[DeleteDuplicates[all]] =!= Length[calls],
+      AssociationMap[Count[drAtoms, #, {0, Infinity}] + Boole[!FreeQ[integrand, #]]&, calls],
+      AssociationMap[Lookup[cnt, Key[#], 0] + Boole[KeyExistsQ[seen, #]]&, calls]]];
+
 ntShareGridLookups[drAtoms_List, integrand_, dress_List, groups_List, argRules_List : {}] :=
-  Module[{dressPat, calls, uses, keys, sharedKeys, gix = <||>, glk = <||>, idxDecls = {}, valDecls = {}, nIdx = 0, nVal = 0,
+  Module[{dressPat, regPat, calls, uses, keys, sharedKeys, gix = <||>, glk = <||>, idxDecls = {}, valDecls = {}, nIdx = 0, nVal = 0,
           renderArgs},
-    If[dress === {}, Return[<|"Decls" -> {}, "Rules" -> {}|>]];
+    (* the regulator calls are shared whatever `dress` says: a dressing atom often evaluates the RF[k^2, q^2] the
+       body evaluates too, and COEN never sees the atoms *)
+    regPat = Alternatives @@ (Symbol["Global`" <> #]& /@ $ntRegulatorHeads);
+    If[dress === {} && FreeQ[drAtoms, regPat[__]], Return[<|"Decls" -> {}, "Rules" -> {}|>]];
     (* argRules: the temporaries of ntShareTranscendentals, declared before these lookups *)
     renderArgs[c_] := StringRiffle[cppFlat /@ ((List @@ c) /. argRules), ", "];
-    dressPat = Alternatives @@ (If[StringQ[#], Symbol["Global`" <> #], #]& /@ dress);
+    dressPat = Alternatives @@ Join[If[StringQ[#], Symbol["Global`" <> #], #]& /@ dress, List @@ regPat];
     calls = DeleteDuplicates @ Cases[{drAtoms, integrand}, (_?(MatchQ[#, dressPat]&))[__], {0, Infinity}];
 (* a dressing atom is rendered on its own, so every occurrence in the atoms is a separate lookup; COEN
    already shares the body's own repeats *)
-    uses = AssociationMap[Count[drAtoms, #, {0, Infinity}] + Boole[!FreeQ[integrand, #]]&, calls];
+    uses = ntLookupUses[calls, drAtoms, integrand, (_?(MatchQ[#, dressPat]&))[__]];
     keys = AssociationMap[{ntGridOf[Head[#], groups], List @@ #}&, calls];
     sharedKeys = Select[Counts[Values[keys]], # > 1&];
     Scan[
@@ -148,14 +167,13 @@ ntShareAxisIndices[text_String, kinds_Association, groups_List] :=
       {None -> d, {i_} :> "SharedGrids#" <> ToString[i]}];
     (* one line -> {new transform declarations..., the line} *)
     rewrite[line_String] :=
-      Module[{m, ind, mu, var, nm, call, chars, args, key, decls = {}, names},
+      Module[{m, ind, mu, var, nm, call, args, key, decls = {}, names},
         If[StringContainsQ[line, fnRx] && !StringContainsQ[line, "="], seen = <||>];
         m = StringCases[line, lkRx :> {"$1", "$2", "$3", "$4", "$5"}];
         If[m === {}, Return[{line}, Module]];
         {ind, mu, var, nm, call} = First[m];
         If[!KeyExistsQ[dims, nm], Return[{line}, Module]];
-        chars = Characters[call];
-        If[ntMatchingBracket[chars, 1, {"(", ")"}] =!= Length[chars], Return[{line}, Module]];
+        If[ntMatchingBracket[call, 1, {"(", ")"}] =!= StringLength[call], Return[{line}, Module]];
         args = ntSplitTopLevel[StringTake[call, {2, -2}]];
         If[Length[args] =!= dims[nm], Return[{line}, Module]];
         nLk++;
@@ -1052,15 +1070,15 @@ ntAssembleIntegrand[groups_, nAdditiveGroups_, factorGroupsOf_, netCoeff_, colou
    A lookup whose argument contains NO integration variable and NO grid coordinate is a LAUNCH
    CONSTANT: Zc[k] or ZA[(1+k^6)^(1/6)] is the same number for every thread of a map() launch,
    yet each thread pays the full coordinate transform (a fp64 log1p/log+asinh) plus the spline
-   evaluation for it. Replace each DISTINCT such call with a scalar kernel parameter nthk<i>,
-   evaluated once on the host by the generated static helper ntHoisted() (see ntKernelSignature)
-   that the DiFfRG-side wrapper calls before launching.
+   evaluation for it. Replace each DISTINCT such call, in the integrand and in the dressing atoms,
+   with a scalar kernel parameter nthk<i>, evaluated once on the host by the generated static helper
+   ntHoisted() (see ntKernelSignature) that the DiFfRG-side wrapper calls before launching.
    Applied to the integrand BEFORE the complex-branch split, so all #if branches see the same
    substitution and the kernel signature is branch-independent.
    NOT bit-identical (host libm vs device libdevice differ in the last ulp). Opt-in;
    MakeNTKernelDiFfRG enables it after checking the dressing types are DiFfRG interpolators. *)
-ntHoistLoopConstLookups[integrand_, args_, dress_, enabled_] :=
-  Module[{expr = integrand, hoistCalls = {}, hoistSyms = {}},
+ntHoistLoopConstLookups[integrand_, args_, dress_, enabled_, drAtoms_List] :=
+  Module[{expr = integrand, atoms = drAtoms, hoistCalls = {}, hoistSyms = {}},
     If[enabled && dress =!= {},
       Module[{loopSyms = DeleteCases[args, Global`k], dressPat},
 (* "Dressings" may arrive as strings (DiFfRG_compat derives them from the parameter list); in the
@@ -1069,14 +1087,15 @@ ntHoistLoopConstLookups[integrand_, args_, dress_, enabled_] :=
         hoistCalls =
           DeleteDuplicates @
             With[{loopPat = Alternatives @@ loopSyms},
-              Cases[expr, (d : dressPat)[a_] /; FreeQ[a, loopPat], {0, Infinity}]];
+              Cases[{expr, atoms}, (d : dressPat)[a_] /; FreeQ[a, loopPat], {0, Infinity}]];
         If[hoistCalls =!= {},
           hoistSyms = Table[Symbol["Global`nthk" <> ToString[i - 1]], {i, Length[hoistCalls]}];
           expr = expr /. Thread[hoistCalls -> hoistSyms];
+          atoms = atoms /. Thread[hoistCalls -> hoistSyms];
           ntLog["[khoist] hoisted ", Length[hoistCalls],
             " loop-constant dressing lookup(s) to host-evaluated kernel parameters"]]]];
-    ntStageResult["ntHoistLoopConstLookups", {"Integrand", "HoistCalls", "HoistSyms"},
-      <|"Integrand" -> expr, "HoistCalls" -> hoistCalls, "HoistSyms" -> hoistSyms|>]];
+    ntStageResult["ntHoistLoopConstLookups", {"Integrand", "DrAtoms", "HoistCalls", "HoistSyms"},
+      <|"Integrand" -> expr, "DrAtoms" -> atoms, "HoistCalls" -> hoistCalls, "HoistSyms" -> hoistSyms|>]];
 
 (* ---- STAGE 7: kernel lowering ----------------------------------------------------------------- *)
 
@@ -1287,13 +1306,36 @@ ntSplitTopLevel[str_String] :=
 
 ntIdentifiers[str_String] := StringCases[str, RegularExpression["[A-Za-z_][A-Za-z_0-9]*"]];
 
-(* Position (1-based) of the bracket closing the one opening at `open`. *)
-ntMatchingBracket[chars_List, open_Integer, {l_String, r_String}] :=
-  Module[{depth = 0, i = open},
-    While[True,
-      Which[chars[[i]] === l, depth++, chars[[i]] === r, depth--];
-      If[depth === 0, Return[i, Module]];
-      i++]];
+(* ---- scans of the kernel text -------------------------------------------------------------------
+   The kernel text of a large flow is 10-100 MB, so these never take Characters[] of it or loop over it
+   character by character: they read it through StringPosition over windows that double from 1 kB, and a
+   scan costs the distance it covers. *)
+
+(* Position (1-based) of the bracket closing the one opening at `open` (the character there is l). *)
+ntMatchingBracket[text_String, open_Integer, {l_String, r_String}] :=
+  Module[{n = StringLength[text], lo = open, w = 1024, depth = 0, seg, op, cl, pos, st, ord, acc, k},
+    While[lo <= n,
+      seg = StringTake[text, {lo, Min[n, lo + w - 1]}];
+      op = StringPosition[seg, l][[All, 1]];
+      cl = StringPosition[seg, r][[All, 1]];
+      pos = Join[op, cl];
+      st = Join[ConstantArray[1, Length[op]], ConstantArray[-1, Length[cl]]];
+      ord = Ordering[pos];
+      acc = depth + Accumulate[st[[ord]]];
+      k = FirstPosition[acc, 0, None, {1}, Heads -> False];
+      If[k =!= None, Return[lo - 1 + pos[[ord[[First[k]]]]], Module]];
+      If[acc =!= {}, depth = Last[acc]];
+      lo += w; w *= 2];
+    Missing["Unbalanced", {l, r}]];
+
+(* position (1-based) of the first character c at or after `from` *)
+ntNextChar[text_String, from_Integer, c_String] :=
+  Module[{n = StringLength[text], lo = from, w = 1024, p},
+    While[lo <= n,
+      p = StringPosition[StringTake[text, {lo, Min[n, lo + w - 1]}], c, 1];
+      If[p =!= {}, Return[lo - 1 + p[[1, 1]], Module]];
+      lo += w; w *= 2];
+    Missing["NotFound", c]];
 
 (* The excluded parameter names of a kernel with parameters `names` (in order), frequency `mvar` (None
    for a vacuum flow) and runtime parameters `runtime`. *)
@@ -1307,50 +1349,75 @@ ntHoistExcluded[names_List, mvar_String, runtime_List, pointArgs_List] :=
     rIdx = FirstPosition[names, _?(MemberQ[runtime, #]&), {Length[names] + 1}, {1}][[1]];
     Join[names[[2 ;; fIdx - 1]], names[[fIdx + 1 ;; rIdx - 1]], Intersection[names, pointArgs]]];
 
+(* The line classification of ntHoistDefinition and ntSplitDefinition, one pass over the body lines: a
+   statement `const T name = expr;` whose expr reads no DIRTY name moves (its name and `line -> expr` are
+   collected), any other line stays and makes what it declares dirty; `skipQ` lines (using / binding
+   lines) are collected apart. The dirty names are a hash set and the collections bags, so the pass is
+   linear in the line count. Returns {movedNames, movedLines, restLines, skipped}. *)
+ntScanDirtyLines[lines_List, dirty0_List, stmtRx_, declRx_, skipQ_] :=
+  Module[{dirty = AssociationThread[dirty0 -> True], bN = Internal`Bag[], bM = Internal`Bag[],
+          bR = Internal`Bag[], bS = Internal`Bag[]},
+    Do[
+      If[skipQ[l],
+        Internal`StuffBag[bS, l],
+        With[{m = StringCases[l, stmtRx -> {"$1", "$2"}]},
+          Which[
+            m =!= {} && !AnyTrue[ntIdentifiers[m[[1, 2]]], KeyExistsQ[dirty, #]&],
+              Internal`StuffBag[bN, m[[1, 1]]]; Internal`StuffBag[bM, l -> m[[1, 2]]],
+            m =!= {},
+              dirty[m[[1, 1]]] = True; Internal`StuffBag[bR, l],
+            True,
+              Scan[(dirty[#] = True)&, StringCases[l, declRx -> "$1"]]; Internal`StuffBag[bR, l]]]],
+      {l, lines}];
+    Internal`BagPart[#, All]& /@ {bN, bM, bR, bS}];
+
+(* Union @@ (ntIdentifiers /@ lines), merged in chunks so the per-line token lists never all coexist *)
+ntTokenUnion[lines_List] :=
+  Fold[Union[#1, Union @@ Prepend[ntIdentifiers /@ #2, {}]]&, {}, Partition[lines, UpTo[4096]]];
+
+(* the names reachable from `start` (included) through deps, as a set (Association name -> True); each
+   name is expanded once *)
+ntDepClosure[start_List, deps_] :=
+  Module[{seen = AssociationThread[start -> True], queue = DeleteDuplicates[start], next},
+    While[queue =!= {},
+      next = DeleteDuplicates[Select[Flatten[deps /@ queue], !KeyExistsQ[seen, #]&]];
+      Scan[(seen[#] = True)&, next];
+      queue = next];
+    seen];
+
 (* One definition `fn` (prefix ... "auto kernel(" ... "}") -> {pre_reads, pre, post} as text; None without
    the frequency parameter (finite T) or a radial one before the runtime parameters (vacuum),
    Missing["NothingToHoist"] if post() would take nothing from pre(). *)
 ntHoistDefinition[fn_String, mvar_, runtime_List, pointArgs_List] :=
-  Module[{chars = Characters[fn], kpos, open, close, prefix, sigStr, names, excluded, bOpen, bClose, lines,
+  Module[{kpos, open, close, prefix, sigStr, names, excluded, bOpen, bClose, lines,
           stmtRx = RegularExpression["^\\s*(?:\\[\\[maybe_unused\\]\\]\\s*)?const (?:auto|double|float) (\\w+) = (.*);\\s*$"],
           declRx = RegularExpression["^\\s*[\\w:<>]+\\s+(\\w+)\\s*(?:\\[|=|;)"],
-          dirty, preNames = {}, preLines = {}, postLines = {}, usings, reads, preTokens, exprOf, lineOf, deps,
-          postTokens, exported, needed},
+          usingQ = StringStartsQ[StringTrim[#], "using namespace"]&,
+          preNames, preLines, postLines, usings, reads, preTokens, exprOf, lineOf, deps, postTokens, exported, needed},
     kpos = First[First[StringPosition[fn, "auto kernel(", 1]]];
     open = kpos + StringLength["auto kernel"];
-    close = ntMatchingBracket[chars, open, {"(", ")"}];
+    close = ntMatchingBracket[fn, open, {"(", ")"}];
     prefix = StringTake[fn, kpos - 1];
     sigStr = StringTake[fn, {open + 1, close - 1}];
     names = Last[ntIdentifiers[#]]& /@ ntSplitTopLevel[sigStr];
     excluded = ntHoistExcluded[names, mvar, runtime, pointArgs];
     If[excluded === None, Return[None, Module]];
-    bOpen = First[Select[Range[close + 1, Length[chars]], chars[[#]] === "{" &, 1]];
-    bClose = ntMatchingBracket[chars, bOpen, {"{", "}"}];
+    bOpen = ntNextChar[fn, close + 1, "{"];
+    bClose = ntMatchingBracket[fn, bOpen, {"{", "}"}];
     lines = StringSplit[StringTake[fn, {bOpen + 1, bClose - 1}], "
 "];
-    dirty = excluded;
-    usings = Select[lines, StringStartsQ[StringTrim[#], "using namespace"]&];
-    Do[
-      With[{m = StringCases[l, stmtRx -> {"$1", "$2"}]},
-        Which[
-          StringStartsQ[StringTrim[l], "using namespace"], Null,
-          m =!= {} && !IntersectingQ[ntIdentifiers[m[[1, 2]]], dirty],
-            AppendTo[preNames, m[[1, 1]]]; AppendTo[preLines, l -> m[[1, 2]]],
-          m =!= {},
-            AppendTo[dirty, m[[1, 1]]]; AppendTo[postLines, l],
-          True,
-(* anything else a line declares (the fenv array) exists only in post() *)
-            dirty = Join[dirty, StringCases[l, declRx -> "$1"]]; AppendTo[postLines, l]]],
-      {l, lines}];
+    usings = Select[lines, usingQ];
+(* anything else a line declares (the fenv array) exists only in post(); the using lines are re-emitted in both *)
+    {preNames, preLines, postLines} = ntScanDirtyLines[lines, excluded, stmtRx, declRx, usingQ][[{1, 2, 3}]];
     exprOf = AssociationThread[preNames, Last /@ preLines];
     lineOf = AssociationThread[preNames, First /@ preLines];
     deps[nm_] := Select[ntIdentifiers[exprOf[nm]], KeyExistsQ[exprOf, #]&];
-    postTokens = Union @@ Prepend[ntIdentifiers /@ postLines, {}];
-    exported = Select[preNames, MemberQ[postTokens, #]&];
+    postTokens = AssociationThread[ntTokenUnion[postLines] -> True];
+    exported = Select[preNames, KeyExistsQ[postTokens, #]&];
     If[exported === {}, Return[Missing["NothingToHoist"], Module]];
 (* pre() computes what the exported values need, and reads only what those lines read *)
-    needed = FixedPoint[Union[#, Flatten[deps /@ #]]&, exported];
-    preLines = lineOf /@ Select[preNames, MemberQ[needed, #]&];
+    needed = ntDepClosure[exported, deps];
+    preLines = lineOf /@ Select[preNames, KeyExistsQ[needed, #]&];
     preTokens = Union @@ Prepend[ntIdentifiers /@ preLines, {}];
     reads = (If[MemberQ[preTokens, #], "true", "false"])& /@ names;
     {
@@ -1372,7 +1439,14 @@ ntHoistDefinition[fn_String, mvar_, runtime_List, pointArgs_List] :=
 }"}];
 
 (* position of the first character of the line holding character `pos` *)
-ntLineStart[chars_List, pos_Integer] := Max[Join[{0}, Select[Range[1, pos - 1], chars[[#]] === "\n" &]]] + 1;
+ntLineStart[text_String, pos_Integer] :=
+  Module[{hi = pos - 1, w = 1024, lo, p},
+    While[hi >= 1,
+      lo = Max[1, hi - w + 1];
+      p = StringPosition[StringTake[text, {lo, hi}], "\n"];
+      If[p =!= {}, Return[lo - 1 + p[[-1, 1]] + 1, Module]];
+      hi = lo - 1; w *= 2];
+    1];
 
 (* post()'s prefix: kernel()'s, with one more template parameter for the pre() tuple P_ *)
 ntPostPrefix[prefix_String] :=
@@ -1384,22 +1458,11 @@ ntPostPrefix[prefix_String] :=
    its pre_reads/pre/post; None if a definition has no frequency parameter (mvar a String) or no radial
    one (mvar None), or nothing to hoist. *)
 ntHoistKernelText[text_String, mvar_, runtime_List, pointArgs_List] :=
-  Module[{starts, pieces = {}, last = 0, chars = Characters[text], ok = True},
+  Module[{starts, pieces = {}, last = 0, ok = True},
     starts = First /@ StringPosition[text, "auto kernel("];
     Do[
-      Module[{lineStart, bOpen, bClose, fn, parts},
-        lineStart = ntLineStart[chars, st];
-(* the `template<...>` header (see ntExplicitTemplates) is part of the definition; a long signature
-   gets `// clang-format` guard lines between the two, which are skipped *)
-        Module[{hdr = lineStart, prev},
-          While[hdr > 1 &&
-              StringStartsQ[prev = StringTrim[StringTake[text, {ntLineStart[chars, hdr - 1], hdr - 1}]], "// clang-format"],
-            hdr = ntLineStart[chars, hdr - 1]];
-          If[hdr > 1 && StringStartsQ[StringTrim[StringTake[text, {ntLineStart[chars, hdr - 1], hdr - 1}]], "template<"],
-            lineStart = ntLineStart[chars, hdr - 1]]];
-        bOpen = First[Select[Range[ntMatchingBracket[chars, st + StringLength["auto kernel"], {"(", ")"}] + 1, Length[chars]],
-                  chars[[#]] === "{" &, 1]];
-        bClose = ntMatchingBracket[chars, bOpen, {"{", "}"}];
+      Module[{lineStart, bClose, fn, parts},
+        {lineStart, bClose} = ntDefinitionSpan[text, st, "auto kernel("];
         fn = StringTake[text, {lineStart, bClose}];
         parts = ntHoistDefinition[fn, mvar, runtime, pointArgs];
         If[!ListQ[parts], ok = False,
@@ -1444,16 +1507,17 @@ ntSplitHeavyRx[heavy_List] := RegularExpression["\\b(?:" <> StringRiffle[heavy, 
 (* One post()/post_tab() definition `fn` (head "auto post(" or "auto post_tab(") -> {reads, split, post_split} as text,
    or a Missing[...] *)
 ntSplitDefinition[fn_String, head_String, var_String, heavy_List] :=
-  Module[{chars = Characters[fn], kpos, open, close, prefix, sigStr, params, names, lead, rest, restNames, bOpen,
+  Module[{kpos, open, close, prefix, sigStr, params, names, lead, rest, restNames, bOpen,
           bClose, lines, tab = head === "auto post_tab(",
           stmtRx = RegularExpression["^\\s*(?:\\[\\[maybe_unused\\]\\]\\s*)?const (?:auto|double|float) (\\w+) = (.*);\\s*$"],
           bindRx = RegularExpression["^\\s*(?:\\[\\[maybe_unused\\]\\]\\s*)?const auto &\\w+ = DiFfRG::device::get<\\d+>\\(P_\\);\\s*$"],
           declRx = RegularExpression["^\\s*[\\w:<>]+\\s+(\\w+)\\s*(?:\\[|=|;)"],
-          dirty, usings = {}, binds = {}, movedNames = {}, movedLines = {}, restLines = {}, exprOf, lineOf, deps,
-          restTokens, exported, needed, neededLines, tokens, reads, nm, splitName, postName, sPrefix},
+          usingQ = StringStartsQ[StringTrim[#], "using namespace"]&,
+          usings, binds, skipped, movedNames, movedLines, restLines, exprOf, lineOf, deps,
+          restTokens, exported, needed, neededLines, tokens, reads, splitName, postName, sPrefix},
     kpos = First[First[StringPosition[fn, head, 1]]];
     open = kpos + StringLength[head] - 1;
-    close = ntMatchingBracket[chars, open, {"(", ")"}];
+    close = ntMatchingBracket[fn, open, {"(", ")"}];
     prefix = StringTake[fn, kpos - 1];
     sigStr = StringTake[fn, {open + 1, close - 1}];
     params = ntSplitTopLevel[sigStr];
@@ -1462,31 +1526,24 @@ ntSplitDefinition[fn_String, head_String, var_String, heavy_List] :=
     lead = If[tab, 3, 1];
     If[Length[names] <= lead || names[[1]] =!= "P_" || !MemberQ[names, var], Return[Missing["NoSplitVariable"], Module]];
     rest = params[[lead + 1 ;;]]; restNames = names[[lead + 1 ;;]];
-    bOpen = First[Select[Range[close + 1, Length[chars]], chars[[#]] === "{" &, 1]];
-    bClose = ntMatchingBracket[chars, bOpen, {"{", "}"}];
+    bOpen = ntNextChar[fn, close + 1, "{"];
+    bClose = ntMatchingBracket[fn, bOpen, {"{", "}"}];
     lines = StringSplit[StringTake[fn, {bOpen + 1, bClose - 1}], "\n"];
-    dirty = Join[{var}, If[tab, {"row_", "stride_"}, {}]];
-    Do[
-      With[{m = StringCases[l, stmtRx -> {"$1", "$2"}]},
-        Which[
-          StringStartsQ[StringTrim[l], "using namespace"], AppendTo[usings, l],
-          StringMatchQ[l, bindRx], AppendTo[binds, l],
-          m =!= {} && !IntersectingQ[ntIdentifiers[m[[1, 2]]], dirty],
-            AppendTo[movedNames, m[[1, 1]]]; AppendTo[movedLines, l -> m[[1, 2]]],
-          m =!= {},
-            AppendTo[dirty, m[[1, 1]]]; AppendTo[restLines, l],
-          True,
-(* anything else a line declares (the fenv array) exists only in post_split() *)
-            dirty = Join[dirty, StringCases[l, declRx -> "$1"]]; AppendTo[restLines, l]]],
-      {l, lines}];
+(* the using and P_-binding lines go to both halves; anything else a line declares (the fenv array) exists
+   only in post_split() *)
+    {movedNames, movedLines, restLines, skipped} =
+      ntScanDirtyLines[lines, Join[{var}, If[tab, {"row_", "stride_"}, {}]], stmtRx, declRx,
+        usingQ[#] || StringMatchQ[#, bindRx]&];
+    usings = Select[skipped, usingQ];
+    binds = Select[skipped, !usingQ[#]&];
     exprOf = AssociationThread[movedNames, Last /@ movedLines];
     lineOf = AssociationThread[movedNames, First /@ movedLines];
     deps[n_] := Select[ntIdentifiers[exprOf[n]], KeyExistsQ[exprOf, #]&];
-    restTokens = Union @@ Prepend[ntIdentifiers /@ restLines, {}];
-    exported = Select[movedNames, MemberQ[restTokens, #]&];
+    restTokens = AssociationThread[ntTokenUnion[restLines] -> True];
+    exported = Select[movedNames, KeyExistsQ[restTokens, #]&];
     If[exported === {}, Return[Missing["NothingToSplit"], Module]];
-    needed = FixedPoint[Union[#, Flatten[deps /@ #]]&, exported];
-    neededLines = lineOf /@ Select[movedNames, MemberQ[needed, #]&];
+    needed = ntDepClosure[exported, deps];
+    neededLines = lineOf /@ Select[movedNames, KeyExistsQ[needed, #]&];
     If[!AnyTrue[neededLines, StringContainsQ[#, ntSplitHeavyRx[heavy]]&], Return[Missing["NotWorthSplitting"], Module]];
     tokens = Union @@ Prepend[ntIdentifiers /@ neededLines, {}];
     reads = MemberQ[tokens, #]& /@ restNames;
@@ -1508,7 +1565,7 @@ ntSplitDefinition[fn_String, head_String, var_String, heavy_List] :=
 (* The kernel text with split()/post_split() after every post() and split_tab()/post_split_tab() after every
    post_tab(), and the traits; the text unchanged and no traits if a definition cannot be split. *)
 ntSplitKernelText[text_String, var_, heavy_List] :=
-  Module[{chars = Characters[text], spans, out = text, shift = 0, parts = {}, reads, failed = None},
+  Module[{spans, out = text, shift = 0, parts = {}, reads, failed = None},
     If[!StringQ[var] || heavy === {}, Return[{text, {}}, Module]];
     spans = SortBy[
         Join[
@@ -1518,7 +1575,7 @@ ntSplitKernelText[text_String, var_, heavy_List] :=
     If[spans === {}, Return[{text, {}}, Module]];
     Do[
       If[failed === None,
-        With[{span = ntDefinitionSpan[text, chars, s[[1]], s[[2]]]},
+        With[{span = ntDefinitionSpan[text, s[[1]], s[[2]]]},
           With[{r = ntSplitDefinition[StringTake[text, span], s[[2]], var, heavy]},
             If[ListQ[r], AppendTo[parts, {span, r}], failed = {s[[2]], r}]]]],
       {s, spans}];
@@ -1556,9 +1613,9 @@ ntTimedKernelFn[nm_, label_, expr_, o_, kernelParams_, preamble_] :=
 
 (* The kernel body text of entry point `nm`. A real flow has one body. A COMPLEX one has three — the
    untouched complex form and the two real projections (ntPureIntegrand / ntRePartIntegrand) — or
-   two under "RealOutput", spliced under an `#if` on the macro the probe writes into
-   numtrace_verdict.hh. Which is valid depends on the trace VALUES, so the preprocessor picks; that
-   is what lets generation run offline. *)
+   two under "RealOutput", spliced under an `#if` on the macro the probe writes into the flow's
+   verdict header (ntVerdictFile). Which is valid depends on the trace VALUES, so the preprocessor
+   picks; that is what lets generation run offline. *)
 ntKernelBody[nm_, expr_, o_, kernelParams_, preamble_, complexQ_] :=
   With[{body = ntTimedKernelFn[nm, #1, #2, o, kernelParams, preamble]&,
         verdictMacro = o["VerdictMacro"]},
@@ -1686,7 +1743,7 @@ ntKernelHeader[o_, members_List, complexQ_, headerFile_] :=
         FunKit`MakeCppHeader[
           "Includes" -> Join[o["ExtraIncludes"], If[runInc === None || runInc === "", {}, {runInc}],
             {"numtracer/sun/sun_data.hpp", tracesInclude},
-            If[complexQ && !o["ComplexEndProjection"], {ntVerdictFile}, {}]],
+            If[complexQ && !o["ComplexEndProjection"], {ntVerdictFile[o["Namespace"]]}, {}]],
 (* KernelNamespace None/"" emits the class at the includer's scope *)
           "Body" ->
             If[kernelNs === None || kernelNs === "",
@@ -1704,12 +1761,17 @@ ntLowerKernel[o_, integrand_, part_, sig_, preamble_, complexQ_, matsubaraSym_, 
       First @
         AbsoluteTiming[
           bodyFor = ntKernelBody[#1, #2, o, sig["KernelParams"], preamble, complexQ]&;
-          {kernelFn, hoistTrait} = ntHoistedKernelFn[bodyFor["kernel", integrand], o, part["Split"], matsubaraSym];
+          kernelFn = bodyFor["kernel", integrand];
+          {kernelFn, hoistTrait} =
+            ntTimedLog["hoist (pre/post)", ntHoistedKernelFn[kernelFn, o, part["Split"], matsubaraSym]];
 (* trace tables: kernel_tab()/post_tab() next to kernel()/post(), after the hoist made post() *)
           If[tables =!= None,
-            kernelFn = ntTableKernelText[kernelFn, {<|"Ns" -> o["NsHome"], "Offset" -> "0"|>}, $ntRealT, tables["FillArgNames"]]];
+            kernelFn = ntTimedLog["trace-table text",
+                         ntTableKernelText[kernelFn, {<|"Ns" -> o["NsHome"], "Offset" -> "0"|>}, $ntRealT,
+                           tables["FillArgNames"]]]];
 (* the split at the innermost variable, after the tables made post_tab() *)
-          {kernelFn, splitTrait} = ntSplitKernelText[kernelFn, o["InnerSplitVar"], ntSplitHeavy[o]];
+          {kernelFn, splitTrait} =
+            ntTimedLog["inner split", ntSplitKernelText[kernelFn, o["InnerSplitVar"], ntSplitHeavy[o]]];
 (* last, on the finished functions: one coordinate transform per axis argument of the SharedGrids groups *)
           kernelFn = ntShareAxisIndices[kernelFn, o["IndexShareKinds"], o["SharedGrids"]];
 (* The two halves are lowered from the SAME machinery as the full body, so a complex flow gets its
@@ -1729,7 +1791,7 @@ ntLowerKernel[o_, integrand_, part_, sig_, preamble_, complexQ_, matsubaraSym_, 
                 part["Split"], "split — kernel_finite_extent on the exact sum, kernel_tail on the Gaussian rule",
                 part["FiniteExtent"], "yes — emitting matsubara_finite_extent (exact Matsubara sum)",
                 True, "no — the Matsubara sum keeps the Gaussian rule"]]];
-          header = ntKernelHeader[o,
+          header = ntTimedLog["class + header (MakeCppHeader)", ntKernelHeader[o,
             Join[
 (* The generator emits its matsubara_even constant only when mVarIdx >= 0. Otherwise the traces
    are frequency-independent and the atom check above cleared the trace env, so the value is a
@@ -1752,7 +1814,7 @@ ntLowerKernel[o_, integrand_, part_, sig_, preamble_, complexQ_, matsubaraSym_, 
                 {}],
               {kernelFn, constFn},
               If[sig["HoistFn"] === None, {}, {sig["HoistFn"]}]],
-            complexQ, headerFile];]},
+            complexQ, headerFile]];]},
       ntLog["[prof] FunKit kernel/class/header lowering: ", ntT, " s"]];
     ntStageResult["ntLowerKernel", {"Header"}, <|"Header" -> header|>]];
 
@@ -1802,7 +1864,7 @@ mkGenerateKernel::genfail = "Generator compile/run failed: `1`";
    nonzero and the rc check below catches it. *)
 ntCompileGenerator[genFile_, src_, o_, incDir_] :=
   Module[
-    {tcc, cc, mainObj, unitObjs, pcmd, lcmd, pchOut, pchCmd, pchArg,
+    {tcc, cc, mainObj, unitObjs, ccmds, pcmd, lcmd, pchOut, pchCmd, pchArg,
      bin = FileNameJoin[{$TemporaryDirectory, "gen_" <> o["Namespace"]}], clog, cxx = resolveGenCxx[],
      mainOpt = o["MainOpt"], libPath = resolveGenLib[incDir], useLib, hoDef, libArg,
      declFile = src["DeclFile"], pchFile = src["PchFile"], unitFiles = src["UnitFiles"]},
@@ -1845,9 +1907,10 @@ ntCompileGenerator[genFile_, src_, o_, incDir_] :=
           ccPre <> unitFlags <> "-I '" <> incDir <> "' -x c++-header '" <> pchFile <> "' -o '" <> pchOut <> "') > '" <> clog <> "' 2>&1",
           None];
       pchArg = If[pchCmd === None, "", " -DNT_GEN_PCH -include-pch '" <> pchOut <> "'"];
-      pcmd = "printf '%s\\0' " <> StringRiffle[("\"" <> # <> "\"")& /@ Join[
+      ccmds = Join[
           {ccPre <> mainOpt <> hoDef <> "-pthread -I '" <> incDir <> "' -c '" <> genFile <> "' -o '" <> mainObj <> "')"},
-          Table[ccPre <> unitFlags <> pchArg <> " -I '" <> incDir <> "' -c '" <> unitFiles[[u]] <> "' -o '" <> unitObjs[[u]] <> "')", {u, 1, Length[unitFiles]}]], " "] <>
+          Table[ccPre <> unitFlags <> pchArg <> " -I '" <> incDir <> "' -c '" <> unitFiles[[u]] <> "' -o '" <> unitObjs[[u]] <> "')", {u, 1, Length[unitFiles]}]];
+      pcmd = "printf '%s\\0' " <> StringRiffle[("\"" <> # <> "\"")& /@ ccmds, " "] <>
         " | xargs -0 -P " <> ToString[$ntCompileJobs] <> " -I CMD bash -c CMD >> '" <> clog <> "' 2>&1"];
     lcmd = cxx <> " -pthread '" <> mainObj <> "' " <> StringRiffle[("'" <> # <> "'")& /@ unitObjs, " "] <> libArg <> " -o '" <> bin <> "' >> '" <> clog <> "' 2>&1";
 (* Content-addressed compile cache: the generator source is a deterministic function of the flow and
@@ -1861,7 +1924,8 @@ ntCompileGenerator[genFile_, src_, o_, incDir_] :=
           {FileHash[#, "SHA256"]& /@ Join[{genFile, declFile, pchFile}, unitFiles],
            If[useLib, FileHash[libPath, "SHA256"], "header-only"],
            FileHash[#, "SHA256"]& /@ Sort[FileNames["*.hpp", incDir, Infinity]],
-           pcmd, lcmd}, (* the command lines carry cxx, -O levels and every other flag *)
+           ccmds, lcmd}, (* the command lines carry cxx, -O levels and every other flag; not the
+                            job count, which follows the free memory *)
           "SHA256"];
       hit = FileExistsQ[bin] && FileExistsQ[keyFile] &&
         StringTrim[Quiet @ Check[ReadString[keyFile], ""]] === srcKey;
@@ -1950,7 +2014,7 @@ ntProbeAndReprune[o_, integrand_, args_, fillArgs_, angleDecls_, drAtoms_, prune
       ntExportCpp[probeFile, ntProbeSource[integrand, args, fillArgs, o["AngleDefs"], angleDecls, o["NsHome"], headerFile, drAtoms]];
       Print["wrote probe: ", probeFile];
       If[o["RunOnline"] && o["RealProbe"],
-        verdict = ntRunProbe[probeFile, DirectoryName[headerFile], FileNameJoin[{DirectoryName[headerFile], ntVerdictFile}], o["VerdictMacro"]];
+        verdict = ntRunProbe[probeFile, DirectoryName[headerFile], FileNameJoin[{DirectoryName[headerFile], ntVerdictFile[o["Namespace"]]}], o["VerdictMacro"]];
         ntLog["[probe] verdict -> ", verdict];
         If[o["PruneRealTraces"] && MemberQ[{"Pure", "RePart"}, verdict] && MemberQ[pruneG, True],
           ntLog["[prune] PruneRealTraces: regenerating with ", Count[pruneG, True], "/", Length[pruneG],
@@ -1994,7 +2058,7 @@ mkGenerateKernel[NTKernel[k_], genFile_, kernelFile_, headerFile_, opts : Option
          $ntComplexRuntimeProjection = $ntComplexRuntimeProjection,
          $diagDrIntern = $diagDrIntern, $drIntern = $drIntern,
          $ctCache = <||>, $dsCache = <||>, $odCache = <||>, $dslCache = <||>},
-  Module[{o, fr, ms, complexQ, nets, incDir, dd, grp, hoist, integrand, prune, nGrp, tables,
+  Module[{o, fr, ms, complexQ, nets, incDir, dd, grp, assembled, hoist, integrand, prune, nGrp, tables,
           hasDr, lookups, pre, sig, part, header, ncomp, gen, probe},
     Needs["FunKit`"];
 (* The integrand Sum and COEN's lowering recurse ~linearly in the number of trace groups (>1000 on
@@ -2018,13 +2082,16 @@ mkGenerateKernel[NTKernel[k_], genFile_, kernelFile_, headerFile_, opts : Option
         None];
     dd = ntApplyDiagDressings[nets["ColourNets"], nets["DiagDrExprs"], nets["NetCoeff"], nets["FactorNets"],
            fr["Frame"], incDir];
-    grp = ntGroupTraces[dd["NetCoeff"], dd["ColourDressingToken"], nets["FactorIdsOf"], nets["FactorNets"],
-            nets["FactorCompOf"]];
-    hoist = ntHoistLoopConstLookups[
-              ntAssembleIntegrand[grp["Groups"], grp["NAdditiveGroups"], grp["FactorGroupsOf"], dd["NetCoeff"],
-                dd["ColourDressingToken"], nets["FactorIdsOf"], ntTraceRef[o["NsHome"]]]["Integrand"],
-              fr["Args"], o["Dressings"], o["HoistLoopConstLookups"]];
+    grp = ntTimedLog["group traces",
+            ntGroupTraces[dd["NetCoeff"], dd["ColourDressingToken"], nets["FactorIdsOf"], nets["FactorNets"],
+              nets["FactorCompOf"]]];
+    assembled = ntTimedLog["assemble integrand",
+                  ntAssembleIntegrand[grp["Groups"], grp["NAdditiveGroups"], grp["FactorGroupsOf"], dd["NetCoeff"],
+                    dd["ColourDressingToken"], nets["FactorIdsOf"], ntTraceRef[o["NsHome"]]]["Integrand"]];
+    hoist = ntTimedLog["k-only lookup hoist",
+              ntHoistLoopConstLookups[assembled, fr["Args"], o["Dressings"], o["HoistLoopConstLookups"], nets["DrAtoms"]]];
     integrand = hoist["Integrand"];
+    nets["DrAtoms"] = hoist["DrAtoms"];
 (* a package global read several call layers down (ntPureIntegrand/ntRePartIntegrand ->
    ntProjectIntegrand); assigned unconditionally so a flow never inherits another's setting. *)
     $ntComplexRuntimeProjection = o["ComplexRuntimeProjection"];
@@ -2038,22 +2105,24 @@ mkGenerateKernel[NTKernel[k_], genFile_, kernelFile_, headerFile_, opts : Option
       Message[mkGenerateKernel::emptynets, o["Name"], Length[nets["CoreNets"]], nGrp];
       Abort[]];
     hasDr = !FreeQ[nets["CoreNets"], _ntDressedCore];
-    lookups = ntBodyLookups[If[hasDr, nets["DrAtoms"], {}], integrand, o["ShareInterpolatorIndex"], o["SharedGrids"]];
+    lookups = ntTimedLog["body lookups",
+                ntBodyLookups[If[hasDr, nets["DrAtoms"], {}], integrand, o["ShareInterpolatorIndex"], o["SharedGrids"]]];
     o["LookupRules"] = lookups["Rules"];
     pre = ntKernelPreamble[o["AngleDefs"], fr["FillArgs"], nets["DrAtoms"], hasDr, o["NsHome"],
             o["SupportNamespace"], lookups];
     sig = ntKernelSignature[o, fr["Args"], fr["FillArgs"], hoist["HoistCalls"], hoist["HoistSyms"],
             hasDr, nets["DrAtoms"]];
     ntAssertNumericIntegrand[integrand];
-    part = ntFiniteExtentPartition[integrand, ms["MatsubaraSym"], o["DecayingRegulators"],
-             o["MatsubaraFiniteExtent"]];
+    part = ntTimedLog["finite-extent partition",
+             ntFiniteExtentPartition[integrand, ms["MatsubaraSym"], o["DecayingRegulators"], o["MatsubaraFiniteExtent"]]];
     tables =
       With[{t = ntTraceTableSpec[o, fr["NComp"], fr["Args"], o["CoordinateArgNames"], ms["MatsubaraSym"]]},
         If[t === None, None,
           (* the table fill takes the kinematic fill arguments only, never the dressings *)
           Join[t, <|"FillArgNames" -> (SymbolName /@ fr["FillArgs"]),
                     "FillArgSigDouble" -> StringRiffle[("[[maybe_unused]] double " <> SymbolName[#])& /@ fr["FillArgs"], ", "]|>]]];
-    o["PhiEven"] = ntPhiEvenQ[o["PhiEvenVar"], fr["Frame"], fr["SymDefs"], k["Diagrams"], integrand];
+    o["PhiEven"] = ntTimedLog["phi parity",
+                     ntPhiEvenQ[o["PhiEvenVar"], fr["Frame"], fr["SymDefs"], k["Diagrams"], integrand]];
     header = ntLowerKernel[o, integrand, part, sig, pre["Preamble"], complexQ, ms["MatsubaraSym"],
                ms["MVarIdx"], fr["SymDefs"], headerFile, tables]["Header"];
     (* the generator also needs which dressing atoms are complex (see ntDrSplit) *)

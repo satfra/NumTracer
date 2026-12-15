@@ -174,7 +174,7 @@ Module[{he = Import[FileNameJoin[{$gen, "Cplxrtend_num_kernel.hh"}], "Text"]},
   If[StringCount[he, "auto kernel("] =!= 1,
     Print["FATAL: the ComplexEndProjection kernel emitted ", StringCount[he, "auto kernel("],
           " bodies, expected exactly 1."]; Exit[1]];
-  If[StringContainsQ[he, "VERDICT" | "numtrace_verdict.hh"],
+  If[StringContainsQ[he, "VERDICT" | "numtrace_verdict"],
     Print["FATAL: the ComplexEndProjection kernel references the probe verdict; it must not need one."];
     Exit[1]];
   If[FileExistsQ[FileNameJoin[{$gen, "probe_cplxrtend_num.cpp"}]],

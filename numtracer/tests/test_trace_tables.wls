@@ -27,12 +27,15 @@ abortsQ[expr_Hold, msg_] := CheckAbort[Quiet[ReleaseHold[expr]; False, msg], Tru
 
 Print["=== 1. option ==="];
 check["False -> off", ntTraceTableOption[False] === None];
-check["Automatic -> default balance, inferred scales, not explicit",
-  ntTraceTableOption[Automatic] === <|"Balance" -> $ntTraceTableBalance, "Scales" -> Automatic, "Explicit" -> False|>];
+check["Automatic -> default balance, inferred scales, not explicit, kernel-type table",
+  ntTraceTableOption[Automatic] === <|"Balance" -> $ntTraceTableBalance, "Scales" -> Automatic, "Explicit" -> False, "Fp64" -> False|>];
 check["True -> every tabulable trace, explicit", ntTraceTableOption[True]["Balance"] === 0. && ntTraceTableOption[True]["Explicit"]];
 check["Association -> merged, explicit",
-  ntTraceTableOption[<|"Scales" -> {"S0"}|>] === <|"Balance" -> $ntTraceTableBalance, "Scales" -> {"S0"}, "Explicit" -> True|>];
+  ntTraceTableOption[<|"Scales" -> {"S0"}|>] === <|"Balance" -> $ntTraceTableBalance, "Scales" -> {"S0"}, "Explicit" -> True, "Fp64" -> False|>];
+check["\"Precision\" -> \"fp64\" -> fp64 table, \"ctype\" -> the kernel's type",
+  ntTraceTableOption[<|"Precision" -> "fp64"|>]["Fp64"] === True && ntTraceTableOption[<|"Precision" -> "ctype"|>]["Fp64"] === False];
 check["unknown key aborts", abortsQ[Hold[ntTraceTableOption[<|"Foo" -> 1|>]], MakeNTKernel::ttopt]];
+check["unknown precision aborts", abortsQ[Hold[ntTraceTableOption[<|"Precision" -> "fp32"|>]], MakeNTKernel::ttopt]];
 
 Print["=== 2. scale inference ==="];
 (* a triangle frame: l = l1 (c1, s1 c2, s1 s2, 0), p1 = S0 (x, y, 0, 0) with x, y shape factors of S1 *)
@@ -193,5 +196,5 @@ Module[{o = <|"TraceTables" -> <|"Balance" -> 0., "Scales" -> Automatic, "Explic
 
 Print[""];
 Print[If[$fail === 0, "ALL " <> ToString[nRan] <> " PASSED", ToString[$fail] <> " of " <> ToString[nRan] <> " FAILED"]];
-End[];
+(* exit before End[]: after it, $fail would be read as Global`$fail *)
 Exit[If[$fail === 0, 0, 1]];

@@ -128,6 +128,34 @@ The generator-side dials that trade RAM against time (`NT_GEN_MAXW`, `NT_GEN_MAX
 out-of-line, which is both faster and cheaper to compile at that size; below it they stay inlined.
 The measurements and the two overrides are in [tests/gpu/README.md](tests/gpu/README.md).
 
+## Dressing atoms and zero traces (2026-12-08)
+
+Two kernel-side changes, found on the full-QCD ZA flow of `example/ZA-bench`:
+
+- **Regulator calls in the dressing atoms are shared with the body.** An atom `dr_<id>` is a `fill()` argument
+  rendered outside COEN, so an `RF(k^2, q^2)` it shares with the body was evaluated twice. Regulator calls now
+  always go through `ntShareGridLookups` (as values; `"ShareInterpolatorIndex"` still decides about dressings),
+  and `"HoistLoopConstLookups"` also replaces the k-only lookups inside the atoms.
+- **An identically zero trace returns `nt_zero_t`** (see [codegen internals](documentation/internals/codegen.md)),
+  so its term, and in device code the lookups only that term reads, are dropped at compile time.
+
+Patched / unpatched, CPU cycles per evaluation (DiFfRG's spline interpolator and `PolynomialExpRegulator<8>` on
+the host, `-O3 -march=native`, one kernel per binary) and RTX 4070 time per point (`kernel()` / `post()`):
+
+| flow | CPU | GPU | change |
+|---|---|---|---|
+| ZA-bench ZA, production options | 0.93 / 0.95 | 0.91 / 0.91 | both; vs FORM now 0.78 / 0.57 (CPU), 0.70 / 0.50 (GPU) |
+| QCD_Nf2 no_mesons `Zq` | 0.94 / 0.89 | 0.93 / 0.89 | zero trace |
+| QCD_Nf2 no_mesons `ZA` | 0.97 / 0.95 | 0.95 / 0.92 | zero trace |
+| QCD_Nf2 no_mesons `ZAqbq1` | 1.00 / 1.00 | 0.99 / 0.98 | zero trace; spill stores 472 → 400 B |
+| QCD_Nf2 no_mesons `ZAAqbq2` | 0.99 / 0.99 | 0.96 / 0.96 | zero trace |
+| finite-T with_mesons_3Dquark `Zq`, `ZAqbq1` | 0.98, 0.95 | 0.94, 0.99 | both |
+| DiFfRG tut9 `Mesons` group, `map()` over the stack | | 0.93 | both |
+| tests `EtaPiL`, `ZAqbq1`, `Zq`, `ZA4`, `ZAqbq1_147` | 0.84, 0.89, 0.93, 0.95, 0.97 | 1.00, 0.98, 0.99, 1.00, 1.00 | atoms |
+
+The other QCD_Nf2 no_mesons flows are byte-identical. Generation time and memory, and the g++ and nvcc compile
+cost of the kernels, are unchanged; no kernel spills more.
+
 ## Reproducing
 
 ```bash

@@ -38,4 +38,6 @@ gen_spatialvec_numeric	1,1,2,1
 gen_cplxenv_numeric	1,1,1
 gen_selftrace_numeric	1,1
 gen_diagfuse_numeric	4,4,4,4
+gen_dsym_numeric	1,1,1,1
 gen_pinned_fund	8,2,1,1,2,2
+gen_zero_trace_numeric	2

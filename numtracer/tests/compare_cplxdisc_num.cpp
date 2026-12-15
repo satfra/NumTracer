@@ -31,14 +31,11 @@
 // body's own correctness is covered where it belongs: the generated probe's verdict-2 test now
 // evaluates the expression ntPureIntegrand actually emits, instead of a proxy that kept the traces
 // complex and therefore certified a body it had never evaluated.
-// FORCE the RePart body, rather than taking whatever the shared verdict header happens to say.
-// tests/gen/numtrace_verdict.hh holds ONE macro — whichever flow was regenerated last — so a test
-// that relied on NT_CPLXDISC_NUM_VERDICT being defined would compile the RePart body only while this
-// fixture happened to run last in DEFAULT_FLOWS, and silently fall through to the `#else` complex
-// body (comparing it against itself, a permanent false green) the rest of the time. Forcing it makes
-// the gate hermetic and independent of flow ordering. Same `#pragma once` mechanism as the oracle TU:
-// include the verdict header first so the kernel header's own include of it cannot undo this.
-#include "numtrace_verdict.hh"
+// FORCE the RePart body rather than taking the probe's verdict: the identity holds at any verdict, and
+// a verdict that ever changed would otherwise compile the `#else` complex body here and compare it
+// against itself, a permanent false green. Same `#pragma once` mechanism as the oracle TU: include
+// the verdict header first so the kernel header's own include of it cannot undo this.
+#include "numtrace_verdict_cplxdisc_num.hh"
 #undef NT_CPLXDISC_NUM_VERDICT
 #define NT_CPLXDISC_NUM_VERDICT 1
 

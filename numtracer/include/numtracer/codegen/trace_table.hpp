@@ -607,17 +607,18 @@ namespace numtracer::inline network
     // R: the type of the reconstruction (double for the fp64 pairs of a float kernel)
     const bool pairs = tdetail::pair_entries();
     const std::string R = pairs ? "double" : T;
-    out << kLazyPrefix << decor << " " << (t.complex ? std::string("nt_complex_t") : T) << " " << name
-        << "([[maybe_unused]] const " << T << " *row, [[maybe_unused]] const std::size_t st, [[maybe_unused]] const "
-        << T << " *f) {\n";
+    // no pieces: the trace is zero (or its cleared numerator pruned to nothing); the generator then defines nt_zero_t
+    const std::string rt = t.pieces.empty() ? std::string("nt_zero_t") : t.complex ? std::string("nt_complex_t") : T;
+    out << kLazyPrefix << decor << " " << rt << " " << name << "([[maybe_unused]] const " << T
+        << " *row, [[maybe_unused]] const std::size_t st, [[maybe_unused]] const " << T << " *f) {\n";
+    if (t.pieces.empty()) {
+      out << "  return {};\n}\n";
+      return;
+    }
     const bool scaled = sc.external >= 0;
     bool part[2] = {false, false};
     for (const auto &p : t.pieces)
       part[p.imag] = true;
-    if (t.pieces.empty()) {
-      out << "  return " << (t.complex ? "nt_complex_t{" + zero + ", " + zero + "}" : zero) << ";\n}\n";
-      return;
-    }
     out << "  const " << R << " l_ = f[" << g.var_id(sc.radial) << "];\n";
     if (scaled) {
       out << "  const " << R << " e_ = f[" << g.var_id(sc.external) << "];\n";

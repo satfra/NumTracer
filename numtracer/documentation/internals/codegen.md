@@ -39,6 +39,12 @@ SU($N$) factor folds to a number. Each diagram becomes one small polynomial (`Po
 frame's scalar symbols, which is lowered (CSE + Horner) into the shared `f[]` symbol layout and
 printed.
 
+A trace whose polynomial contracts to zero is emitted as `nt_zero_t trN(const double *f) { return {}; }`. The type
+is defined in the traces header itself (only when a zero trace occurs), and its arithmetic folds at compile time:
+`x * nt_zero_t` is `nt_zero_t`, `x + nt_zero_t` is `x`, `fma(a, nt_zero_t, c)` is `c`. So the kernel term the trace
+multiplies disappears, and with it every dressing lookup only that term reads (wherever the compiler may drop a
+lookup: always in device code, on the host with `-fno-math-errno`). Where a number is required it converts to 0.
+
 The kinematic data the generator needs — each momentum's components in the frame, the propagator
 denominators, and the symbol layout — is **derived from the frame**, not hand-written. Because
 the contraction is numeric over a fixed frame, there is no symbolic blow-up to manage: the

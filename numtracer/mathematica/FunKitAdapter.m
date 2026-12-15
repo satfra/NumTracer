@@ -150,7 +150,7 @@ adjEps[n_, idx__] := If[n === 2 && Length[{idx}] === 3, ntSUNf[2, idx],
    first. Dispatch on head NAMES, as in the main map. *)
 expandSlashShorthand[e_] := e //. (g_Symbol)[a___, (v_Symbol)[p_], b___] /;
     SymbolName[g] === "gamma" && MemberQ[{"vec", "vecs"}, SymbolName[v]] :>
-  With[{mu = Unique["ffslash$"]}, v[p, mu] g[a, mu, b]];
+  With[{mu = ntFreshLabel["ffslash"]}, v[p, mu] g[a, mu, b]];
 
 (* ---- FIXED (integer) fundamental indices ----
    FormTracer reads an integer group index as a fixed COMPONENT, not a label. FunKit's colour-split
@@ -196,7 +196,7 @@ ntPinComp[n_, c_] := If[IntegerQ[n] && IntegerQ[c] && 1 <= c <= n, c,
 (* h with every integer in `slots` replaced by a fresh label, times its pin *)
 pinSlots[h_, n_, slots_List] := Module[{new = h, pins = {}},
   Do[If[IntegerQ[h[[s]]],
-       With[{lbl = Unique["ntpin$"]},
+       With[{lbl = ntFreshLabel["ntpin"]},
          new = ReplacePart[new, s -> lbl];
          AppendTo[pins, ntPin[n, ntPinComp[n, h[[s]]], lbl]]]], {s, slots}];
   new * Times @@ pins];
@@ -372,7 +372,7 @@ Options[FromFunKit] = {"FlavourGroup" -> Automatic, "DressingCollection" -> True
    distribution they straddle a Plus and cannot).
    "DressingCollection" -> True sets the gate BEFORE expandBridges (FromFunKit runs it before
    NumTrace), so dressed Dirac numerators are kept eager here too; pass the SAME value to NumTrace. *)
-FromFunKit[expr_, OptionsPattern[]] := Block[{$ntPlusMemo = <||>}, Module[{nf, map, hasIso, isoRewritten, res},
+FromFunKit[expr_, OptionsPattern[]] := Block[{$ntPlusMemo = <||>, $ntFreshLabels = 0}, Module[{nf, map, hasIso, isoRewritten, res},
   nf  = OptionValue["FlavourGroup"] /. Automatic :> If[IntegerQ[Global`Nf], Global`Nf, 2];
   map = Join[$ffMap, sunMap[Global`Nc, nf]];
   (* ONE FLAVOUR COUNT: the blind contractFlavour closes a flavour loop to Global`Nf, the engine
@@ -399,12 +399,14 @@ FromFunKit[expr_, OptionsPattern[]] := Block[{$ntPlusMemo = <||>}, Module[{nf, m
   $ntDressCollect = TrueQ[OptionValue["DressingCollection"]];
   $ntFromFunKitDressCollect = $ntDressCollect;   (* NumTrace warns if it is called with the other value *)
   $ntFlavRank     = nf;   (* consumed by promoteFlavResidue, from DSL.m's analyseDiagram *)
-  (* Resolve fixed group indices (resolveFixedIndices) before anything reads labels. Normalize fixed
-     Lorentz components before expandBridges tests whether a finite-T spatial slash is a collectible
-     dressed Dirac numerator. The work is bound to `res` outside ntLog's arguments (see ntExportCpp
-     in CodegenCommon.m). *)
-  With[{ntT = First@AbsoluteTiming[res = contractFlavour @ expandBridges @ expandFixedComponents @
-      resolveFixedIndices[
-        isoRewritten //. (h_Symbol)[a___] /; KeyExistsQ[map, SymbolName[h]] :> map[SymbolName[h]][a], nf]]},
+  (* Name the labels canonically (canonicalizeLabels) before the pin pairing, expandBridges and
+     contractFlavour order them. Resolve fixed group indices (resolveFixedIndices) before anything
+     else reads labels. Normalize fixed Lorentz components before expandBridges tests whether a
+     finite-T spatial slash is a collectible dressed Dirac numerator. A squared sum becomes two copies
+     (splitSquaredSums) before expandBridges distributes them. The work is bound to `res`
+     outside ntLog's arguments (see ntExportCpp in CodegenCommon.m). *)
+  With[{ntT = First@AbsoluteTiming[res = contractFlavour @ expandBridges @ splitSquaredSums @ expandFixedComponents @
+      resolveFixedIndices[canonicalizeLabels[
+        isoRewritten //. (h_Symbol)[a___] /; KeyExistsQ[map, SymbolName[h]] :> map[SymbolName[h]][a]], nf]]},
     ntLog["[prof] FromFunKit (head rewrite + expandBridges): ", ntT, " s"]];
   res]];

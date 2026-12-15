@@ -10,7 +10,60 @@
 #define NT_FMAD(a, b, c) fma(a, b, c)
 #endif
 #endif
+#ifndef NUMTRACER_NT_ZERO_T
+#define NUMTRACER_NT_ZERO_T
+#include <type_traits>
+// nt_zero_t: the value of a trace that is identically zero. Arithmetic with it folds at compile time
+// (x * 0 -> 0, x + 0 -> x, fma(a, 0, c) -> c), so the term it multiplies is dropped together with every
+// dressing lookup only that term reads; where a number is required it converts to 0.
+#if defined(__CUDACC__) || defined(__HIPCC__)
+#define NUMTRACER_ZERO_FN __host__ __device__ constexpr
+#else
+#define NUMTRACER_ZERO_FN constexpr
+#endif
+namespace numtracer::zero_trace
+{
+  struct nt_zero_t {
+    NUMTRACER_ZERO_FN operator double() const { return 0.; }
+    NUMTRACER_ZERO_FN nt_zero_t real() const { return {}; }
+    NUMTRACER_ZERO_FN nt_zero_t imag() const { return {}; }
+  };
+  NUMTRACER_ZERO_FN nt_zero_t operator+(nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator-(nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator+(nt_zero_t, nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator-(nt_zero_t, nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator*(nt_zero_t, nt_zero_t) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN T operator+(const T &a, nt_zero_t) { return a; }
+  template <class T> NUMTRACER_ZERO_FN T operator+(nt_zero_t, const T &a) { return a; }
+  template <class T> NUMTRACER_ZERO_FN T operator-(const T &a, nt_zero_t) { return a; }
+  template <class T> NUMTRACER_ZERO_FN auto operator-(nt_zero_t, const T &a) { return -a; }
+  template <class T> NUMTRACER_ZERO_FN nt_zero_t operator*(const T &, nt_zero_t) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN nt_zero_t operator*(nt_zero_t, const T &) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN nt_zero_t operator/(nt_zero_t, const T &) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN T &operator+=(T &a, nt_zero_t) { return a; }
+  template <class T> NUMTRACER_ZERO_FN T &operator-=(T &a, nt_zero_t) { return a; }
+  template <class A, class C> NUMTRACER_ZERO_FN C fma(const A &, nt_zero_t, const C &c) { return c; }
+  template <class B, class C> NUMTRACER_ZERO_FN C fma(nt_zero_t, const B &, const C &c) { return c; }
+  template <class C> NUMTRACER_ZERO_FN C fma(nt_zero_t, nt_zero_t, const C &c) { return c; }
+  template <int n>
+    requires(n > 0)
+  NUMTRACER_ZERO_FN nt_zero_t powr(nt_zero_t) { return {}; }
+} // namespace numtracer::zero_trace
+// No common type with anything else: templates that name std::common_type_t<R1, R2> in their signature, such as
+// Kokkos::complex's operator*(complex<R1>, R2), would otherwise be viable through the conversion to double and tie
+// with the overloads above.
+template <class T>
+  requires std::is_same_v<T, std::decay_t<T>>
+struct std::common_type<T, numtracer::zero_trace::nt_zero_t> {};
+template <class T>
+  requires std::is_same_v<T, std::decay_t<T>>
+struct std::common_type<numtracer::zero_trace::nt_zero_t, T> {};
+template <> struct std::common_type<numtracer::zero_trace::nt_zero_t, numtracer::zero_trace::nt_zero_t> {
+  using type = numtracer::zero_trace::nt_zero_t;
+};
+#endif
 namespace numtracer_kernels { namespace emvert_off {
+using ::numtracer::zero_trace::nt_zero_t;
 template<int N> static inline double powr(double x){ double r=1.0; for(int i=0;i<(N<0?-N:N);++i) r*=x; return N<0?1.0/r:r; }
 // fundamental-symbol env layout (fill f[i] per call):
 static inline constexpr int nenv = 0;
@@ -18,7 +71,7 @@ static inline void fill(double *f, [[maybe_unused]] double p01, [[maybe_unused]]
   [[maybe_unused]] const auto ntkt0 = cos(phi);
   [[maybe_unused]] const auto ntkt1 = sin(phi);
 }
-static inline double tr0([[maybe_unused]] const double *f) {
-  return 0.0;
+template <int = 0> static inline nt_zero_t tr0([[maybe_unused]] const double *f) {
+  return {};
 }
 }} // namespace numtracer_kernels::emvert_off

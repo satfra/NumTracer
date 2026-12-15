@@ -9,7 +9,8 @@ namespace numtracer_kernels
   class Diagfusepin_num_kernel
   {
     public:
-    static inline auto kernel(const double& l0, const double& l1, const double& cos1, const double& p0, const double& p, const auto& Z)
+    template<typename T6>
+    static inline auto kernel(const double& l0, const double& l1, const double& cos1, const double& p0, const double& p, const T6& Z)
     {
       using namespace numtracer;
       using namespace numtracer::compute;
@@ -19,7 +20,8 @@ namespace numtracer_kernels
       return 0.5 * _interp1 * numtracer_kernels::diagfusepin_num::tr0(fenv);
     }
 
-    static inline auto constant(const double& p, const auto& Z)
+    template<typename T2>
+    static inline auto constant(const double& p, const T2& Z)
     {
       return 0.;
     }

@@ -9,7 +9,7 @@
 #
 #   probe run a flow's imaginary-part probe, which writes the verdict header, and report the verdict
 #         in words. The probe's raw measurement line is captured rather than dumped into the build log.
-#         -DPROBE=<binary> -DOUT=<numtrace_verdict.hh> -DMACRO=<name> -DFLOW=<name>
+#         -DPROBE=<binary> -DOUT=<numtrace_verdict_<ns>.hh> -DMACRO=<name> -DFLOW=<name>
 #
 #   mark  flip a flow's numtrace.json switch to "generated": 1.
 #         -DMANIFEST=<numtrace.json>

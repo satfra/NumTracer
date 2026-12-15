@@ -57,7 +57,7 @@ static inline void fill(double *f, [[maybe_unused]] double l1, [[maybe_unused]] 
   f[16] = dr_9;
   f[17] = dr_8;
 }
-static inline double tr0([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr0([[maybe_unused]] const double *f) {
   const double s0 = f[5];
   const double s1 = f[3];
   const double s2 = s1*s1;
@@ -107,7 +107,7 @@ static inline double tr0([[maybe_unused]] const double *f) {
   const double s75 = s73*(-249.41531628992001);
   return s75;
 }
-static inline nt_complex_t tr1([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr1([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s2 = f[6];
   const double s3 = s2*s2;
@@ -145,7 +145,7 @@ static inline nt_complex_t tr1([[maybe_unused]] const double *f) {
   const double s56 = s8*s55;
   const double s59 = s56*(0.24743582965268945);
   const double s60 = NT_FMAD(s5, s50, s59);
-  const double s63 = NT_FMAD(s2, (-0.15745916432444698), s0);
+  const double s63 = NT_FMAD(s2, (-0.15745916432443938), s0);
   const double s66 = NT_FMAD(s0, s63, (-2.0909090909090908));
   const double s69 = NT_FMAD(s0, (0.075306556850819203), s2);
   const double s71 = s5*s66;
@@ -181,7 +181,7 @@ static inline nt_complex_t tr1([[maybe_unused]] const double *f) {
   const double s121 = s119*(-239.02301144450999);
   return nt_complex_t{0.0, s121};
 }
-static inline nt_complex_t tr2([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr2([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s2 = f[6];
   const double s3 = s2*s2;
@@ -255,7 +255,7 @@ static inline nt_complex_t tr2([[maybe_unused]] const double *f) {
   const double s121 = s119*(-239.02301144450999);
   return nt_complex_t{0.0, s121};
 }
-static inline double tr3([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr3([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s3 = NT_FMAD(s0, s0, (-1));
   const double s4 = f[6];
@@ -277,7 +277,7 @@ static inline double tr3([[maybe_unused]] const double *f) {
   const double s25 = s23*(-997.66126515967005);
   return s25;
 }
-static inline double tr4([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr4([[maybe_unused]] const double *f) {
   const double s1 = 83.138438763305999;
   const double s2 = f[7];
   const double s4 = f[6];
@@ -373,7 +373,7 @@ static inline double tr4([[maybe_unused]] const double *f) {
   const double s154 = s152*s153;
   return s154;
 }
-static inline nt_complex_t tr5([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr5([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s2 = s0*s0;
@@ -386,21 +386,21 @@ static inline nt_complex_t tr5([[maybe_unused]] const double *f) {
   const double s9 = f[1];
   const double s10 = s9*s9;
   const double s11 = f[4];
-  const double s14 = NT_FMAD(s1, (0.57735026918961108), s0);
-  const double s16 = s2+(-8.3333333333333606);
+  const double s14 = NT_FMAD(s1, (0.57735026918963894), s0);
+  const double s16 = s2+(-8.3333333333332256);
   const double s17 = s1*s14;
-  const double s20 = NT_FMAD(s17, (-0.57735026918963117), s16);
+  const double s20 = NT_FMAD(s17, (-0.57735026918962185), s16);
   const double s21 = s1*s1;
   const double s23 = s21+(-11.5);
   const double s24 = s1*s23;
-  const double s27 = s24*(0.19245008972987704);
+  const double s27 = s24*(0.19245008972987396);
   const double s28 = NT_FMAD(s0, s20, s27);
   const double s31 = NT_FMAD(s1, (0.064150029909956788), s0);
   const double s33 = s21+(-1.3333333333333333);
   const double s36 = s33*(-0.33333333333333331);
   const double s37 = NT_FMAD(s0, s31, s36);
   const double s39 = s3*s28;
-  const double s41 = s39*(0.38490017945974692);
+  const double s41 = s39*(0.38490017945975313);
   const double s42 = NT_FMAD(s4, s37, s41);
   const double s43 = -4;
   const double s44 = s2+s43;
@@ -426,7 +426,7 @@ static inline nt_complex_t tr5([[maybe_unused]] const double *f) {
   const double s79 = NT_FMAD(s10, s74, -s75);
   const double s80 = s2+s51;
   const double s81 = s1*s28;
-  const double s84 = NT_FMAD(s81, (-0.4948716593053889), s80);
+  const double s84 = NT_FMAD(s81, (-0.49487165930539684), s80);
   const double s85 = s4*s84;
   const double s86 = s8*s85;
   const double s89 = s86*(0.7577722283113939);
@@ -491,7 +491,7 @@ static inline nt_complex_t tr5([[maybe_unused]] const double *f) {
   const double s196 = s194*(-252);
   return nt_complex_t{0.0, s196};
 }
-static inline double tr6([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr6([[maybe_unused]] const double *f) {
   const double s0 = -144;
   const double s2 = f[7];
   const double s4 = f[6];
@@ -584,7 +584,7 @@ static inline double tr6([[maybe_unused]] const double *f) {
   const double s151 = s149*s150;
   return s151;
 }
-static inline nt_complex_t tr7([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr7([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s2 = s0*s0;
@@ -702,7 +702,7 @@ static inline nt_complex_t tr7([[maybe_unused]] const double *f) {
   const double s196 = s194*(-414);
   return nt_complex_t{0.0, s196};
 }
-static inline double tr8([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr8([[maybe_unused]] const double *f) {
   const double s0 = f[5];
   const double s1 = f[3];
   const double s2 = s1*s1;
@@ -814,7 +814,7 @@ static inline double tr8([[maybe_unused]] const double *f) {
   const double s168 = s166*(-1008);
   return s168;
 }
-static inline double tr9([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr9([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s4 = NT_FMAD(s1, (0.57735026918963372), s0);
@@ -874,7 +874,7 @@ static inline double tr9([[maybe_unused]] const double *f) {
   const double s78 = s76*(26.666666666666998);
   return s78;
 }
-static inline nt_complex_t tr10([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr10([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s2 = s1*s1;
@@ -938,7 +938,7 @@ static inline nt_complex_t tr10([[maybe_unused]] const double *f) {
   const double s85 = s83*(21.333333333333002);
   return nt_complex_t{0.0, s85};
 }
-static inline nt_complex_t tr11([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr11([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = f[3];
@@ -986,7 +986,7 @@ static inline nt_complex_t tr11([[maybe_unused]] const double *f) {
   const double s62 = s60*(16);
   return nt_complex_t{0.0, s62};
 }
-static inline double tr12([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr12([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s4 = NT_FMAD(s1, (-0.19245008972987498), s0);
@@ -1028,7 +1028,7 @@ static inline double tr12([[maybe_unused]] const double *f) {
   const double s55 = s53*(24);
   return s55;
 }
-static inline nt_complex_t tr13([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr13([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = f[3];
@@ -1073,7 +1073,7 @@ static inline nt_complex_t tr13([[maybe_unused]] const double *f) {
   const double s62 = s60*(-16);
   return nt_complex_t{0.0, s62};
 }
-static inline double tr14([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr14([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s4 = NT_FMAD(s1, (0.57735026918962495), s0);
@@ -1115,7 +1115,7 @@ static inline double tr14([[maybe_unused]] const double *f) {
   const double s57 = s55*(-24);
   return s57;
 }
-static inline double tr15([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr15([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s4 = NT_FMAD(s1, (0.57735026918962651), s0);
@@ -1172,7 +1172,7 @@ static inline double tr15([[maybe_unused]] const double *f) {
   const double s72 = s70*(32);
   return s72;
 }
-static inline nt_complex_t tr16([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr16([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = f[3];
@@ -1239,7 +1239,7 @@ static inline nt_complex_t tr16([[maybe_unused]] const double *f) {
   const double s102 = s100*(27.712812921102);
   return nt_complex_t{0.0, s102};
 }
-static inline double tr17([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr17([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s4 = NT_FMAD(s1, (-0.57735026918962495), s0);
@@ -1321,7 +1321,7 @@ static inline double tr17([[maybe_unused]] const double *f) {
   const double s125 = s123*(-55.425625842203999);
   return s125;
 }
-static inline nt_complex_t tr18([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr18([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = f[3];
@@ -1376,7 +1376,7 @@ static inline nt_complex_t tr18([[maybe_unused]] const double *f) {
   const double s80 = s78*(16);
   return nt_complex_t{0.0, s80};
 }
-static inline nt_complex_t tr19([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr19([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = f[3];
@@ -1433,7 +1433,7 @@ static inline nt_complex_t tr19([[maybe_unused]] const double *f) {
   const double s78 = s76*(-32);
   return nt_complex_t{0.0, s78};
 }
-static inline double tr20([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr20([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s4 = NT_FMAD(s0, (0.57735026918962651), s1);
@@ -1495,7 +1495,7 @@ static inline double tr20([[maybe_unused]] const double *f) {
   const double s82 = s80*(-55.425625842203999);
   return s82;
 }
-static inline double tr21([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr21([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s2 = -0.43301270189221991;
@@ -1635,7 +1635,7 @@ static inline double tr21([[maybe_unused]] const double *f) {
   const double s206 = s204*(-73.900834456271994);
   return s206;
 }
-static inline nt_complex_t tr22([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr22([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s2 = f[7];
   const double s3 = s2*s2;
@@ -1738,7 +1738,7 @@ static inline nt_complex_t tr22([[maybe_unused]] const double *f) {
   const double s162 = s160*(-73.900834456271994);
   return nt_complex_t{0.0, s162};
 }
-static inline nt_complex_t tr23([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr23([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   [[maybe_unused]] const double s2 = s0*s0;
@@ -1819,7 +1819,7 @@ static inline nt_complex_t tr23([[maybe_unused]] const double *f) {
   const double s130 = s128*(-41.569219381652999);
   return nt_complex_t{0.0, s130};
 }
-static inline double tr24([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr24([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s4 = NT_FMAD(s1, (-0.86602540378443982), s0);
@@ -1884,7 +1884,7 @@ static inline double tr24([[maybe_unused]] const double *f) {
   const double s96 = s94*(27.712812921102);
   return s96;
 }
-static inline double tr25([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr25([[maybe_unused]] const double *f) {
   const double s1 = -73.900834456271994;
   const double s2 = f[6];
   const double s3 = s1*s2;
@@ -2060,7 +2060,7 @@ static inline double tr25([[maybe_unused]] const double *f) {
   const double s236 = s91*s235;
   return s236;
 }
-static inline nt_complex_t tr26([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr26([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s2 = s0*s0;
@@ -2160,7 +2160,7 @@ static inline nt_complex_t tr26([[maybe_unused]] const double *f) {
   const double s158 = s156*(-136);
   return nt_complex_t{0.0, s158};
 }
-static inline double tr27([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr27([[maybe_unused]] const double *f) {
   const double s0 = -2.6666666666666998;
   const double s2 = f[6];
   const double s4 = f[7];
@@ -2263,7 +2263,7 @@ static inline double tr27([[maybe_unused]] const double *f) {
   const double s138 = s91*s137;
   return s138;
 }
-static inline nt_complex_t tr28([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr28([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = s0*s0;
@@ -2336,7 +2336,7 @@ static inline nt_complex_t tr28([[maybe_unused]] const double *f) {
   const double s109 = s107*(42.666666666666998);
   return nt_complex_t{0.0, s109};
 }
-static inline nt_complex_t tr29([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr29([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s2 = s0*s0;
@@ -2405,7 +2405,7 @@ static inline nt_complex_t tr29([[maybe_unused]] const double *f) {
   const double s102 = s100*(-27.712812921102);
   return nt_complex_t{0.0, s102};
 }
-static inline double tr30([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr30([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s4 = NT_FMAD(s1, (0.43301270189221991), s0);
@@ -2456,7 +2456,7 @@ static inline double tr30([[maybe_unused]] const double *f) {
   const double s72 = s70*(-50.666666666666998);
   return s72;
 }
-static inline double tr31([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr31([[maybe_unused]] const double *f) {
   const double s0 = -5.3333333333333002;
   const double s2 = f[6];
   const double s3 = (-18.475208614067999)*s2;
@@ -2583,7 +2583,7 @@ static inline double tr31([[maybe_unused]] const double *f) {
   const double s174 = s172*s173;
   return s174;
 }
-static inline nt_complex_t tr32([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr32([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s2 = s0*s0;
@@ -2669,10 +2669,10 @@ static inline nt_complex_t tr32([[maybe_unused]] const double *f) {
   const double s129 = s127*(32.331615074619002);
   return nt_complex_t{0.0, s129};
 }
-static inline double tr33([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr33([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
-  const double s4 = NT_FMAD(s1, (0.57735026918961208), s0);
+  const double s4 = NT_FMAD(s1, (0.57735026918963372), s0);
   const double s5 = s0*s0;
   const double s7 = s5+(4);
   const double s8 = s1*s4;
@@ -2763,102 +2763,98 @@ static inline double tr33([[maybe_unused]] const double *f) {
   const double s141 = NT_FMAD(s71, s110, s140);
   const double s143 = s5+(-0.66666666666666252);
   const double s144 = s1*s1;
-  const double s146 = s144*(-0.33333333333333748);
-  const double s147 = s143+s146;
+  const double s147 = NT_FMAD(s144, (-0.33333333333333748), s143);
   const double s148 = s12*s147;
   const double s150 = s5+(-0.6666666666666875);
-  const double s151 = s146+s150;
-  const double s152 = s22*s151;
-  const double s154 = s26*s148;
-  const double s155 = s37*s154;
-  const double s156 = NT_FMAD(s24, s152, s155);
-  const double s157 = s1*s156;
-  const double s158 = s71*s71;
-  const double s159 = s71*s158;
-  const double s160 = s157*s159;
-  const double s162 = s60*s160;
-  const double s163 = NT_FMAD(s69, s141, s162);
-  const double s164 = -0.6666666666666563;
-  const double s165 = s5+s164;
-  const double s168 = NT_FMAD(s144, (-0.33333333333334375), s165);
-  const double s169 = s12*s168;
-  const double s171 = s5+(-0.66666666666667185);
-  const double s174 = NT_FMAD(s144, (-0.33333333333332815), s171);
-  const double s175 = s22*s174;
-  const double s177 = s26*s169;
-  const double s178 = s37*s177;
-  const double s179 = NT_FMAD(s24, s175, s178);
-  const double s181 = NT_FMAD(s37, s90, s89);
-  const double s182 = s1*s22;
-  const double s184 = s0*s181;
-  const double s186 = s184*(-0.24743582965270194);
-  const double s187 = NT_FMAD(s24, s182, s186);
-  const double s189 = s71*s179;
-  const double s191 = s189*(0.42857142857143815);
-  const double s192 = NT_FMAD(s69, s187, s191);
-  const double s194 = NT_FMAD(s89, s164, s36);
-  const double s195 = s69*s194;
-  const double s198 = s195*(0.21428571428571908);
-  const double s199 = NT_FMAD(s1, s192, s198);
-  const double s200 = f[5];
-  const double s203 = s199*(0.95092985513582207);
-  const double s204 = NT_FMAD(s163, s200, s203);
-  const double s207 = NT_FMAD(s1, (0.57735026918963372), s0);
-  const double s208 = s1*s207;
-  const double s210 = NT_FMAD(s9, s208, s7);
-  const double s212 = s1*s210;
-  const double s213 = s96*s212;
-  const double s214 = NT_FMAD(s0, s32, s213);
-  const double s215 = s71*s147;
-  const double s217 = s96*s215;
-  const double s218 = NT_FMAD(s69, s214, s217);
-  const double s220 = s5+(-1.666666666666625);
-  const double s221 = s69*s220;
-  const double s223 = s96*s221;
-  const double s224 = NT_FMAD(s1, s218, s223);
-  const double s225 = s12*s224;
-  const double s226 = s200*s225;
-  const double s227 = s24*s24;
-  const double s228 = s226*s227;
-  const double s231 = s228*(0.08823529411764594);
-  const double s232 = NT_FMAD(s26, s204, s231);
-  const double s233 = s0*s115;
-  const double s235 = 0.57735026918962495;
-  const double s236 = s233*s235;
-  const double s237 = NT_FMAD(s1, s52, s236);
-  const double s238 = s12*s237;
-  const double s239 = s15*s22;
-  const double s240 = s136*s239;
-  const double s241 = s26*s240;
-  const double s244 = s241*(-0.66666666666666663);
-  const double s245 = NT_FMAD(s24, s238, s244);
-  const double s247 = s200*s245;
-  const double s248 = s91*s247;
-  const double s249 = NT_FMAD(s26, s239, s248);
-  const double s250 = s1*s169;
+  const double s153 = NT_FMAD(s144, (-0.33333333333333126), s150);
+  const double s154 = s22*s153;
+  const double s156 = s26*s148;
+  const double s157 = s37*s156;
+  const double s158 = NT_FMAD(s24, s154, s157);
+  const double s159 = s1*s158;
+  const double s160 = s71*s71;
+  const double s161 = s71*s160;
+  const double s162 = s159*s161;
+  const double s164 = s60*s162;
+  const double s165 = NT_FMAD(s69, s141, s164);
+  const double s166 = -0.6666666666666563;
+  const double s167 = s5+s166;
+  const double s170 = NT_FMAD(s144, (-0.33333333333334375), s167);
+  const double s171 = s12*s170;
+  const double s173 = s5+(-0.66666666666667185);
+  const double s176 = NT_FMAD(s144, (-0.33333333333332815), s173);
+  const double s177 = s22*s176;
+  const double s179 = s26*s171;
+  const double s180 = s37*s179;
+  const double s181 = NT_FMAD(s24, s177, s180);
+  const double s183 = NT_FMAD(s37, s90, s89);
+  const double s184 = s1*s22;
+  const double s186 = s0*s183;
+  const double s188 = s186*(-0.24743582965270194);
+  const double s189 = NT_FMAD(s24, s184, s188);
+  const double s191 = s71*s181;
+  const double s193 = s191*(0.42857142857143815);
+  const double s194 = NT_FMAD(s69, s189, s193);
+  const double s196 = NT_FMAD(s89, s166, s36);
+  const double s197 = s69*s196;
+  const double s200 = s197*(0.21428571428571908);
+  const double s201 = NT_FMAD(s1, s194, s200);
+  const double s202 = f[5];
+  const double s205 = s201*(0.95092985513582207);
+  const double s206 = NT_FMAD(s165, s202, s205);
+  const double s208 = s1*s11;
+  const double s209 = s96*s208;
+  const double s210 = NT_FMAD(s0, s32, s209);
+  const double s211 = s71*s147;
+  const double s213 = s96*s211;
+  const double s214 = NT_FMAD(s69, s210, s213);
+  const double s216 = s5+(-1.666666666666625);
+  const double s217 = s69*s216;
+  const double s219 = s96*s217;
+  const double s220 = NT_FMAD(s1, s214, s219);
+  const double s221 = s12*s220;
+  const double s222 = s202*s221;
+  const double s223 = s24*s24;
+  const double s224 = s222*s223;
+  const double s227 = s224*(0.08823529411764594);
+  const double s228 = NT_FMAD(s26, s206, s227);
+  const double s229 = s0*s115;
+  const double s231 = 0.57735026918962495;
+  const double s232 = s229*s231;
+  const double s233 = NT_FMAD(s1, s52, s232);
+  const double s234 = s12*s233;
+  const double s235 = s15*s22;
+  const double s236 = s136*s235;
+  const double s237 = s26*s236;
+  const double s240 = s237*(-0.66666666666666663);
+  const double s241 = NT_FMAD(s24, s234, s240);
+  const double s243 = s202*s241;
+  const double s244 = s91*s243;
+  const double s245 = NT_FMAD(s26, s235, s244);
+  const double s246 = s1*s171;
+  const double s247 = s24*s246;
+  const double s249 = s37*s247;
+  const double s250 = NT_FMAD(s136, s245, s249);
   const double s251 = s24*s250;
-  const double s253 = s37*s251;
-  const double s254 = NT_FMAD(s136, s249, s253);
-  const double s255 = s24*s254;
-  const double s258 = s255*(-0.40754136648679001);
-  const double s259 = NT_FMAD(s71, s232, s258);
-  const double s260 = s119*s200;
-  const double s262 = NT_FMAD(s1, s235, s0);
-  const double s264 = NT_FMAD(s0, s262, s31);
-  const double s265 = s136*s260;
-  const double s268 = NT_FMAD(s265, (-0.72168783648703128), s264);
-  const double s269 = s12*s268;
-  const double s270 = s69*s269;
-  const double s271 = s227*s270;
-  const double s274 = s271*(-0.20377068324339501);
-  const double s275 = NT_FMAD(s71, s259, s274);
-  const double s276 = s69*s136;
-  const double s277 = s275*s276;
-  const double s278 = s158*s277;
-  const double s280 = s278*(157.03927321958);
-  return s280;
+  const double s254 = s251*(-0.40754136648679001);
+  const double s255 = NT_FMAD(s71, s228, s254);
+  const double s256 = s119*s202;
+  const double s258 = NT_FMAD(s1, s231, s0);
+  const double s260 = NT_FMAD(s0, s258, s31);
+  const double s261 = s136*s256;
+  const double s264 = NT_FMAD(s261, (-0.72168783648703128), s260);
+  const double s265 = s12*s264;
+  const double s266 = s69*s265;
+  const double s267 = s223*s266;
+  const double s270 = s267*(-0.20377068324339501);
+  const double s271 = NT_FMAD(s71, s255, s270);
+  const double s272 = s69*s136;
+  const double s273 = s271*s272;
+  const double s274 = s160*s273;
+  const double s276 = s274*(157.03927321958);
+  return s276;
 }
-static inline nt_complex_t tr34([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr34([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = s0*s0;
@@ -3038,7 +3034,7 @@ static inline nt_complex_t tr34([[maybe_unused]] const double *f) {
   const double s278 = s276*(175.51448183365);
   return nt_complex_t{0.0, s278};
 }
-static inline double tr35([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr35([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s4 = NT_FMAD(s1, (-0.115470053837925), s0);
@@ -3063,10 +3059,10 @@ static inline double tr35([[maybe_unused]] const double *f) {
   const double s32 = s1*s1;
   const double s34 = s32+(-2.6000000000000787);
   const double s35 = s12*s34;
-  const double s37 = s32+(-10.999999999999925);
+  const double s37 = s32+(-11.000000000000131);
   const double s38 = s23*s37;
   const double s39 = s25*s38;
-  const double s42 = s39*(-0.10000000000000187);
+  const double s42 = s39*(-0.10000000000000001);
   const double s43 = NT_FMAD(s27, s35, s42);
   const double s44 = s1*s43;
   const double s46 = -0.33333333333333126;
@@ -3209,79 +3205,78 @@ static inline double tr35([[maybe_unused]] const double *f) {
   const double s261 = s74*s260;
   const double s264 = s261*(-0.85000000000001075);
   const double s265 = NT_FMAD(s76, s212, s264);
-  const double s267 = s32+(-11.000000000000131);
-  const double s268 = s1*s267;
-  const double s271 = s268*(-0.19245008972987432);
-  const double s272 = NT_FMAD(s0, s22, s271);
-  const double s273 = s76*s156;
-  const double s275 = s20*s273;
-  const double s276 = NT_FMAD(s74, s272, s275);
-  const double s278 = s5+(-1.6666666666666563);
-  const double s280 = s1*s276;
-  const double s281 = s126*s280;
-  const double s282 = NT_FMAD(s74, s278, s281);
-  const double s283 = s5+s149;
-  const double s284 = s0*s76;
-  const double s286 = -0.57735026918962651;
-  const double s287 = s284*s286;
-  const double s288 = NT_FMAD(s74, s283, s287);
-  const double s291 = s76*(0.38490017945976307);
-  const double s292 = NT_FMAD(s0, s288, s291);
-  const double s294 = s126*s292;
-  const double s295 = NT_FMAD(s1, s282, s294);
-  const double s296 = s23*s295;
-  const double s297 = s209*s296;
-  const double s298 = s27*s27;
-  const double s299 = s297*s298;
-  const double s302 = s299*(-0.086602540378443976);
-  const double s303 = NT_FMAD(s25, s265, s302);
-  const double s304 = s1*s61;
-  const double s307 = NT_FMAD(s304, (0.86602540378442416), s85);
-  const double s308 = s0*s18;
-  const double s311 = s308*(0.43301270189221208);
-  const double s312 = NT_FMAD(s1, s307, s311);
-  const double s315 = NT_FMAD(s32, s63, (2));
-  const double s318 = s315*(0.14433756729740402);
-  const double s319 = NT_FMAD(s0, s312, s318);
-  const double s320 = s23*s319;
-  const double s322 = NT_FMAD(s1, s20, s0);
-  const double s324 = NT_FMAD(s1, s322, s286);
-  const double s325 = s12*s324;
-  const double s326 = s213*s325;
-  const double s327 = s25*s326;
-  const double s330 = s327*(0.49999999999999095);
-  const double s331 = NT_FMAD(s27, s320, s330);
-  const double s332 = s32+s89;
-  const double s333 = s5+s332;
-  const double s334 = s12*s333;
-  const double s336 = s209*s331;
-  const double s337 = s100*s336;
-  const double s338 = NT_FMAD(s25, s334, s337);
-  const double s341 = NT_FMAD(s32, s190, -s200);
-  const double s342 = s23*s341;
-  const double s343 = s27*s342;
-  const double s345 = s204*s343;
-  const double s346 = NT_FMAD(s213, s338, s345);
-  const double s347 = s27*s346;
-  const double s349 = s112*s347;
-  const double s350 = NT_FMAD(s76, s303, s349);
-  const double s353 = s237*(-0.75);
-  const double s354 = NT_FMAD(s1, s226, s353);
-  const double s355 = s23*s354;
-  const double s356 = s0*s355;
-  const double s357 = s74*s356;
-  const double s358 = s298*s357;
-  const double s361 = s358*(0.099999999999999992);
-  const double s362 = NT_FMAD(s76, s350, s361);
-  const double s363 = s74*s213;
-  const double s364 = s74*s363;
-  const double s365 = s362*s364;
-  const double s366 = s76*s176;
-  const double s367 = s365*s366;
-  const double s369 = s367*(-369.50417228136001);
-  return s369;
+  const double s266 = s1*s37;
+  const double s269 = s266*(-0.19245008972987432);
+  const double s270 = NT_FMAD(s0, s22, s269);
+  const double s271 = s76*s156;
+  const double s273 = s20*s271;
+  const double s274 = NT_FMAD(s74, s270, s273);
+  const double s276 = s5+(-1.6666666666666563);
+  const double s278 = s1*s274;
+  const double s279 = s126*s278;
+  const double s280 = NT_FMAD(s74, s276, s279);
+  const double s281 = s5+s149;
+  const double s282 = s0*s76;
+  const double s284 = -0.57735026918962651;
+  const double s285 = s282*s284;
+  const double s286 = NT_FMAD(s74, s281, s285);
+  const double s289 = s76*(0.38490017945976307);
+  const double s290 = NT_FMAD(s0, s286, s289);
+  const double s292 = s126*s290;
+  const double s293 = NT_FMAD(s1, s280, s292);
+  const double s294 = s23*s293;
+  const double s295 = s209*s294;
+  const double s296 = s27*s27;
+  const double s297 = s295*s296;
+  const double s300 = s297*(-0.086602540378443976);
+  const double s301 = NT_FMAD(s25, s265, s300);
+  const double s302 = s1*s61;
+  const double s305 = NT_FMAD(s302, (0.86602540378442416), s85);
+  const double s306 = s0*s18;
+  const double s309 = s306*(0.43301270189221208);
+  const double s310 = NT_FMAD(s1, s305, s309);
+  const double s313 = NT_FMAD(s32, s63, (2));
+  const double s316 = s313*(0.14433756729740402);
+  const double s317 = NT_FMAD(s0, s310, s316);
+  const double s318 = s23*s317;
+  const double s320 = NT_FMAD(s1, s20, s0);
+  const double s322 = NT_FMAD(s1, s320, s284);
+  const double s323 = s12*s322;
+  const double s324 = s213*s323;
+  const double s325 = s25*s324;
+  const double s328 = s325*(0.49999999999999095);
+  const double s329 = NT_FMAD(s27, s318, s328);
+  const double s330 = s32+s89;
+  const double s331 = s5+s330;
+  const double s332 = s12*s331;
+  const double s334 = s209*s329;
+  const double s335 = s100*s334;
+  const double s336 = NT_FMAD(s25, s332, s335);
+  const double s339 = NT_FMAD(s32, s190, -s200);
+  const double s340 = s23*s339;
+  const double s341 = s27*s340;
+  const double s343 = s204*s341;
+  const double s344 = NT_FMAD(s213, s336, s343);
+  const double s345 = s27*s344;
+  const double s347 = s112*s345;
+  const double s348 = NT_FMAD(s76, s301, s347);
+  const double s351 = s237*(-0.75);
+  const double s352 = NT_FMAD(s1, s226, s351);
+  const double s353 = s23*s352;
+  const double s354 = s0*s353;
+  const double s355 = s74*s354;
+  const double s356 = s296*s355;
+  const double s359 = s356*(0.099999999999999992);
+  const double s360 = NT_FMAD(s76, s348, s359);
+  const double s361 = s74*s213;
+  const double s362 = s74*s361;
+  const double s363 = s360*s362;
+  const double s364 = s76*s176;
+  const double s365 = s363*s364;
+  const double s367 = s365*(-369.50417228136001);
+  return s367;
 }
-static inline double tr36([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr36([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s4 = NT_FMAD(s1, (-0.57735026918963372), s0);
@@ -3341,7 +3336,7 @@ static inline double tr36([[maybe_unused]] const double *f) {
   const double s78 = s76*(-26.666666666666998);
   return s78;
 }
-static inline nt_complex_t tr37([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr37([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s2 = s1*s1;
@@ -3405,7 +3400,7 @@ static inline nt_complex_t tr37([[maybe_unused]] const double *f) {
   const double s85 = s83*(-21.333333333333002);
   return nt_complex_t{0.0, s85};
 }
-static inline nt_complex_t tr38([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr38([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = f[3];
@@ -3450,7 +3445,7 @@ static inline nt_complex_t tr38([[maybe_unused]] const double *f) {
   const double s62 = s60*(16);
   return nt_complex_t{0.0, s62};
 }
-static inline double tr39([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr39([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s4 = NT_FMAD(s1, (-0.57735026918962495), s0);
@@ -3492,7 +3487,7 @@ static inline double tr39([[maybe_unused]] const double *f) {
   const double s57 = s55*(24);
   return s57;
 }
-static inline nt_complex_t tr40([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr40([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = f[3];
@@ -3540,7 +3535,7 @@ static inline nt_complex_t tr40([[maybe_unused]] const double *f) {
   const double s62 = s60*(-16);
   return nt_complex_t{0.0, s62};
 }
-static inline double tr41([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr41([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s4 = NT_FMAD(s1, (0.19245008972987498), s0);
@@ -3582,7 +3577,7 @@ static inline double tr41([[maybe_unused]] const double *f) {
   const double s55 = s53*(-24);
   return s55;
 }
-static inline double tr42([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr42([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s4 = NT_FMAD(s1, (-0.57735026918962651), s0);
@@ -3639,7 +3634,7 @@ static inline double tr42([[maybe_unused]] const double *f) {
   const double s72 = s70*(-32);
   return s72;
 }
-static inline nt_complex_t tr43([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr43([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = f[3];
@@ -3706,7 +3701,7 @@ static inline nt_complex_t tr43([[maybe_unused]] const double *f) {
   const double s102 = s100*(27.712812921102);
   return nt_complex_t{0.0, s102};
 }
-static inline double tr44([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr44([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s4 = NT_FMAD(s1, (-0.57735026918962296), s0);
@@ -3786,7 +3781,7 @@ static inline double tr44([[maybe_unused]] const double *f) {
   const double s112 = s110*(-55.425625842203999);
   return s112;
 }
-static inline nt_complex_t tr45([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr45([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = f[3];
@@ -3842,7 +3837,7 @@ static inline nt_complex_t tr45([[maybe_unused]] const double *f) {
   const double s78 = s76*(26.666666666666998);
   return nt_complex_t{0.0, s78};
 }
-static inline nt_complex_t tr46([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr46([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = f[3];
@@ -3898,7 +3893,7 @@ static inline nt_complex_t tr46([[maybe_unused]] const double *f) {
   const double s81 = s79*(32);
   return nt_complex_t{0.0, s81};
 }
-static inline double tr47([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr47([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s4 = NT_FMAD(s0, (-0.5773502691896446), s1);
@@ -3959,7 +3954,7 @@ static inline double tr47([[maybe_unused]] const double *f) {
   const double s79 = s77*(-27.712812921102);
   return s79;
 }
-static inline double tr48([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr48([[maybe_unused]] const double *f) {
   const double s0 = -2.6666666666666998;
   const double s2 = f[6];
   const double s4 = f[7];
@@ -4084,7 +4079,7 @@ static inline double tr48([[maybe_unused]] const double *f) {
   const double s172 = s91*s171;
   return s172;
 }
-static inline nt_complex_t tr49([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr49([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = s0*s0;
@@ -4168,7 +4163,7 @@ static inline nt_complex_t tr49([[maybe_unused]] const double *f) {
   const double s124 = s122*(42.666666666666998);
   return nt_complex_t{0.0, s124};
 }
-static inline nt_complex_t tr50([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr50([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s3 = f[3];
@@ -4235,7 +4230,7 @@ static inline nt_complex_t tr50([[maybe_unused]] const double *f) {
   const double s102 = s100*(-27.712812921102);
   return nt_complex_t{0.0, s102};
 }
-static inline double tr51([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr51([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s4 = NT_FMAD(s0, (0.76980035891949994), s1);
@@ -4286,7 +4281,7 @@ static inline double tr51([[maybe_unused]] const double *f) {
   const double s71 = s69*(-36.950417228135997);
   return s71;
 }
-static inline double tr52([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr52([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s2 = -0.28867513459480804;
@@ -4425,7 +4420,7 @@ static inline double tr52([[maybe_unused]] const double *f) {
   const double s200 = s198*(-128);
   return s200;
 }
-static inline nt_complex_t tr53([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr53([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s3 = f[3];
@@ -4509,7 +4504,7 @@ static inline nt_complex_t tr53([[maybe_unused]] const double *f) {
   const double s125 = s123*(55.425625842203999);
   return nt_complex_t{0.0, s125};
 }
-static inline double tr54([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr54([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = 0.43301270189221991;
@@ -4622,7 +4617,7 @@ static inline double tr54([[maybe_unused]] const double *f) {
   const double s163 = s161*(73.900834456271994);
   return s163;
 }
-static inline nt_complex_t tr55([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr55([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = s0*s0;
   const double s2 = f[6];
@@ -4714,7 +4709,7 @@ static inline nt_complex_t tr55([[maybe_unused]] const double *f) {
   const double s141 = s139*(73.900834456271994);
   return nt_complex_t{0.0, s141};
 }
-static inline nt_complex_t tr56([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr56([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   [[maybe_unused]] const double s2 = s0*s0;
@@ -4799,7 +4794,7 @@ static inline nt_complex_t tr56([[maybe_unused]] const double *f) {
   const double s127 = s125*(-41.569219381652999);
   return nt_complex_t{0.0, s127};
 }
-static inline double tr57([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr57([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s4 = NT_FMAD(s1, (0.86602540378443982), s0);
@@ -4865,7 +4860,7 @@ static inline double tr57([[maybe_unused]] const double *f) {
   const double s95 = s93*(48);
   return s95;
 }
-static inline double tr58([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr58([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s2 = 0.43301270189221991;
@@ -5000,7 +4995,7 @@ static inline double tr58([[maybe_unused]] const double *f) {
   const double s203 = s201*(-129.32646029847999);
   return s203;
 }
-static inline nt_complex_t tr59([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr59([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s2 = s0*s0;
@@ -5103,7 +5098,7 @@ static inline nt_complex_t tr59([[maybe_unused]] const double *f) {
   const double s158 = s156*(-46.188021535170002);
   return nt_complex_t{0.0, s158};
 }
-static inline double tr60([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr60([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s4 = NT_FMAD(s1, (-0.57735026918963372), s0);
@@ -5288,7 +5283,7 @@ static inline double tr60([[maybe_unused]] const double *f) {
   const double s276 = s274*(157.03927321958);
   return s276;
 }
-static inline nt_complex_t tr61([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr61([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = s0*s0;
@@ -5306,175 +5301,169 @@ static inline nt_complex_t tr61([[maybe_unused]] const double *f) {
   const double s14 = f[10];
   const double s15 = s3*s5;
   const double s16 = s3*s15;
-  const double s19 = NT_FMAD(s0, (-0.57735026918963217), s1);
+  const double s17 = -0.57735026918962495;
+  const double s19 = NT_FMAD(s0, s17, s1);
   const double s20 = -1;
   const double s21 = s13+s20;
   const double s22 = s0*s19;
-  const double s25 = NT_FMAD(s22, (0.57735026918961929), s21);
+  const double s25 = NT_FMAD(s22, (0.57735026918962651), s21);
   const double s27 = s13+(-1.6666666666666667);
-  const double s28 = s1*s27;
   const double s29 = s0*s25;
-  const double s30 = -0.57735026918962495;
-  const double s32 = NT_FMAD(s29, s30, s28);
-  const double s35 = NT_FMAD(s0, (0.28867513459481248), s1);
-  const double s37 = s13+(-0.33333333333333331);
-  const double s40 = s37*(-0.86602540378443749);
-  const double s41 = NT_FMAD(s0, s35, s40);
-  const double s42 = s4*s41;
-  const double s45 = s42*(-0.66666666666666663);
-  const double s46 = NT_FMAD(s3, s32, s45);
-  const double s48 = s2+(3.5000000000000187);
-  const double s50 = s4*s48;
-  const double s52 = s50*(-0.1428571428571459);
-  const double s53 = NT_FMAD(s0, s3, s52);
-  const double s55 = -0.78571428571428381;
-  const double s56 = s3*s55;
-  const double s57 = NT_FMAD(s0, s53, s56);
-  const double s58 = s1*s46;
-  const double s59 = -0.64285714285714857;
-  const double s61 = NT_FMAD(s58, s59, s57);
-  const double s64 = NT_FMAD(s1, (-0.93264274253708901), s0);
-  const double s66 = s13+(-2);
-  const double s68 = 0.23076923076923075;
-  const double s69 = s66*s68;
-  const double s70 = NT_FMAD(s0, s64, s69);
-  const double s72 = s2+(-2.2857142857142629);
-  const double s73 = s0*s72;
-  const double s75 = -0.31088091417903518;
-  const double s76 = s73*s75;
-  const double s77 = NT_FMAD(s1, s70, s76);
-  const double s79 = s4*s61;
-  const double s81 = s79*(0.62176182835805383);
-  const double s82 = NT_FMAD(s5, s77, s81);
-  const double s83 = s0*s48;
-  const double s85 = -0.33333333333333748;
-  const double s86 = s83*s85;
-  const double s87 = NT_FMAD(s1, s41, s86);
-  const double s88 = s7*s87;
-  const double s91 = s88*(-0.26646935501059688);
-  const double s92 = NT_FMAD(s9, s82, s91);
-  const double s94 = NT_FMAD(s0, s30, s1);
-  const double s95 = s0*s94;
-  const double s98 = NT_FMAD(s95, (0.57735026918962651), s21);
-  const double s99 = s0*s98;
-  const double s101 = NT_FMAD(s30, s99, s28);
-  const double s102 = s2+s55;
-  const double s103 = s1*s101;
-  const double s105 = NT_FMAD(s59, s103, s102);
-  const double s108 = NT_FMAD(s1, (-0.69282032302755181), s0);
-  const double s109 = -3;
-  const double s110 = s2+s109;
-  const double s113 = s110*(-0.3464101615137759);
-  const double s114 = NT_FMAD(s1, s108, s113);
-  const double s115 = s5*s114;
-  const double s116 = s9*s115;
-  const double s119 = s116*(0.61858957413174653);
-  const double s120 = NT_FMAD(s7, s105, s119);
-  const double s121 = s3*s120;
-  const double s124 = s121*(-0.62176182835805383);
-  const double s125 = NT_FMAD(s4, s92, s124);
-  const double s128 = NT_FMAD(s1, (-0.45580284409706318), s0);
-  const double s129 = s13+s109;
-  const double s132 = s129*(0.15789473684210167);
-  const double s133 = NT_FMAD(s0, s128, s132);
-  const double s135 = s2+(5.0000000000000933);
-  const double s136 = s0*s135;
-  const double s139 = s136*(0.030386856273137357);
-  const double s140 = NT_FMAD(s1, s133, s139);
-  const double s143 = NT_FMAD(s1, (0.17320508075688795), s0);
-  const double s145 = s2+(-0.72727272727272885);
-  const double s148 = s145*(-0.63508529610859277);
-  const double s149 = NT_FMAD(s1, s143, s148);
-  const double s150 = s3*s149;
-  const double s153 = s150*(-0.5263157894736723);
-  const double s154 = NT_FMAD(s4, s140, s153);
-  const double s155 = s11*s154;
-  const double s156 = s8*s155;
-  const double s158 = s12*s125;
-  const double s160 = s158*(-0.34210526315788697);
-  const double s161 = NT_FMAD(s6, s156, s160);
-  const double s163 = s2+(-1.7500000000000118);
-  const double s166 = NT_FMAD(s163, (-0.33333333333332815), s13);
-  const double s169 = s66*(0.25);
-  const double s170 = NT_FMAD(s2, s166, s169);
-  const double s171 = s11*s170;
-  const double s173 = s2+(1.9999999999999627);
-  const double s175 = NT_FMAD(s85, s173, s13);
-  const double s176 = s12*s175;
-  const double s177 = s6*s176;
-  const double s180 = s177*(-0.125);
-  const double s181 = NT_FMAD(s8, s171, s180);
-  const double s182 = s10*s176;
-  const double s183 = s9*s182;
-  const double s186 = s183*(0.125);
-  const double s187 = NT_FMAD(s6, s181, s186);
-  const double s188 = s10*s187;
-  const double s190 = 0.36464227527765058;
-  const double s191 = s188*s190;
-  const double s192 = NT_FMAD(s3, s161, s191);
-  const double s194 = s2+(4.9999999999998126);
-  const double s195 = -0.33333333333334375;
-  const double s197 = NT_FMAD(s194, s195, s13);
-  const double s199 = s1*s30;
-  const double s200 = NT_FMAD(s0, s197, s199);
-  const double s202 = s2+(1.9999999999999065);
-  const double s204 = NT_FMAD(s195, s202, s13);
-  const double s205 = s4*s204;
-  const double s208 = NT_FMAD(s3, s200, -s205);
-  const double s210 = NT_FMAD(s1, s94, s20);
-  const double s211 = s5*s210;
-  const double s214 = NT_FMAD(s4, s208, -s211);
-  const double s215 = s12*s214;
-  const double s217 = s2+(-0.57142857142858205);
-  const double s220 = NT_FMAD(s13, (0.42857142857143815), s217);
-  const double s221 = s11*s220;
-  const double s223 = s8*s215;
-  const double s224 = 0.21428571428571908;
-  const double s225 = s223*s224;
-  const double s226 = NT_FMAD(s6, s221, s225);
-  const double s227 = s12*s204;
-  const double s228 = s7*s227;
-  const double s230 = s224*s228;
-  const double s231 = NT_FMAD(s8, s226, s230);
-  const double s234 = s231*(-0.85083197564783231);
-  const double s235 = NT_FMAD(s14, s192, s234);
-  const double s237 = s72*s75;
-  const double s238 = NT_FMAD(s1, s64, s237);
-  const double s239 = s14*s238;
-  const double s242 = s197*(0.53293871002119375);
-  const double s243 = NT_FMAD(s5, s239, s242);
-  const double s244 = s14*s66;
-  const double s247 = NT_FMAD(s5, s244, (-1.3333333333333333));
-  const double s248 = s1*s247;
-  const double s250 = s68*s248;
-  const double s251 = NT_FMAD(s0, s243, s250);
-  const double s252 = s12*s251;
-  const double s255 = NT_FMAD(s1, (0.57735026918962495), s0);
-  const double s256 = s14*s255;
-  const double s257 = s5*s256;
-  const double s260 = NT_FMAD(s257, (-0.5), s255);
-  const double s261 = s11*s260;
-  const double s263 = s6*s252;
-  const double s265 = s263*(0.93819418743314065);
-  const double s266 = NT_FMAD(s8, s261, s265);
-  const double s267 = s3*s266;
-  const double s268 = s6*s267;
-  const double s270 = s190*s268;
-  const double s271 = NT_FMAD(s4, s235, s270);
-  const double s272 = s14*s114;
-  const double s273 = s5*s272;
-  const double s276 = NT_FMAD(s273, (0.72168783648703128), s210);
-  const double s277 = s12*s276;
-  const double s278 = s5*s277;
-  const double s279 = s7*s278;
-  const double s282 = s279*(-0.18232113763882529);
-  const double s283 = NT_FMAD(s4, s271, s282);
-  const double s284 = s16*s283;
-  const double s285 = s10*s284;
-  const double s287 = s285*(175.51448183365);
-  return nt_complex_t{0.0, s287};
+  const double s30 = s17*s29;
+  const double s31 = NT_FMAD(s1, s27, s30);
+  const double s34 = NT_FMAD(s0, (0.28867513459481248), s1);
+  const double s36 = s13+(-0.33333333333333331);
+  const double s39 = s36*(-0.86602540378443749);
+  const double s40 = NT_FMAD(s0, s34, s39);
+  const double s41 = s4*s40;
+  const double s44 = s41*(-0.66666666666666663);
+  const double s45 = NT_FMAD(s3, s31, s44);
+  const double s47 = s2+(3.5000000000000839);
+  const double s49 = s4*s47;
+  const double s51 = s49*(-0.14285714285714324);
+  const double s52 = NT_FMAD(s0, s3, s51);
+  const double s54 = -0.78571428571428381;
+  const double s55 = s3*s54;
+  const double s56 = NT_FMAD(s0, s52, s55);
+  const double s57 = s1*s45;
+  const double s58 = -0.64285714285714857;
+  const double s60 = NT_FMAD(s57, s58, s56);
+  const double s63 = NT_FMAD(s1, (-0.93264274253708901), s0);
+  const double s65 = s13+(-2);
+  const double s67 = 0.23076923076923075;
+  const double s68 = s65*s67;
+  const double s69 = NT_FMAD(s0, s63, s68);
+  const double s71 = s2+(-2.2857142857142629);
+  const double s72 = s0*s71;
+  const double s74 = -0.31088091417903518;
+  const double s75 = s72*s74;
+  const double s76 = NT_FMAD(s1, s69, s75);
+  const double s78 = s4*s60;
+  const double s80 = s78*(0.62176182835805383);
+  const double s81 = NT_FMAD(s5, s76, s80);
+  const double s82 = s0*s47;
+  const double s85 = s82*(-0.33333333333333126);
+  const double s86 = NT_FMAD(s1, s40, s85);
+  const double s87 = s7*s86;
+  const double s90 = s87*(-0.26646935501059688);
+  const double s91 = NT_FMAD(s9, s81, s90);
+  const double s92 = s2+s54;
+  const double s93 = s1*s31;
+  const double s95 = NT_FMAD(s58, s93, s92);
+  const double s98 = NT_FMAD(s1, (-0.69282032302755181), s0);
+  const double s99 = -3;
+  const double s100 = s2+s99;
+  const double s103 = s100*(-0.3464101615137759);
+  const double s104 = NT_FMAD(s1, s98, s103);
+  const double s105 = s5*s104;
+  const double s106 = s9*s105;
+  const double s109 = s106*(0.61858957413174653);
+  const double s110 = NT_FMAD(s7, s95, s109);
+  const double s111 = s3*s110;
+  const double s114 = s111*(-0.62176182835805383);
+  const double s115 = NT_FMAD(s4, s91, s114);
+  const double s118 = NT_FMAD(s1, (-0.45580284409706318), s0);
+  const double s119 = s13+s99;
+  const double s122 = s119*(0.15789473684210167);
+  const double s123 = NT_FMAD(s0, s118, s122);
+  const double s125 = s2+(5.0000000000000933);
+  const double s126 = s0*s125;
+  const double s129 = s126*(0.030386856273137357);
+  const double s130 = NT_FMAD(s1, s123, s129);
+  const double s133 = NT_FMAD(s1, (0.17320508075688795), s0);
+  const double s135 = s2+(-0.72727272727272885);
+  const double s138 = s135*(-0.63508529610859277);
+  const double s139 = NT_FMAD(s1, s133, s138);
+  const double s140 = s3*s139;
+  const double s143 = s140*(-0.5263157894736723);
+  const double s144 = NT_FMAD(s4, s130, s143);
+  const double s145 = s11*s144;
+  const double s146 = s8*s145;
+  const double s148 = s12*s115;
+  const double s150 = s148*(-0.34210526315788697);
+  const double s151 = NT_FMAD(s6, s146, s150);
+  const double s153 = s2+(-1.7500000000000118);
+  const double s156 = NT_FMAD(s153, (-0.33333333333332815), s13);
+  const double s159 = s65*(0.25);
+  const double s160 = NT_FMAD(s2, s156, s159);
+  const double s161 = s11*s160;
+  const double s163 = s2+(1.9999999999999627);
+  const double s166 = NT_FMAD(s163, (-0.33333333333333748), s13);
+  const double s167 = s12*s166;
+  const double s168 = s6*s167;
+  const double s171 = s168*(-0.125);
+  const double s172 = NT_FMAD(s8, s161, s171);
+  const double s173 = s10*s167;
+  const double s174 = s9*s173;
+  const double s177 = s174*(0.125);
+  const double s178 = NT_FMAD(s6, s172, s177);
+  const double s179 = s10*s178;
+  const double s181 = 0.36464227527765058;
+  const double s182 = s179*s181;
+  const double s183 = NT_FMAD(s3, s151, s182);
+  const double s185 = s2+(4.9999999999998126);
+  const double s186 = -0.33333333333334375;
+  const double s188 = NT_FMAD(s185, s186, s13);
+  const double s190 = s1*s17;
+  const double s191 = NT_FMAD(s0, s188, s190);
+  const double s193 = s2+(1.9999999999999065);
+  const double s195 = NT_FMAD(s186, s193, s13);
+  const double s196 = s4*s195;
+  const double s199 = NT_FMAD(s3, s191, -s196);
+  const double s201 = NT_FMAD(s1, s19, s20);
+  const double s202 = s5*s201;
+  const double s205 = NT_FMAD(s4, s199, -s202);
+  const double s206 = s12*s205;
+  const double s208 = s2+(-0.57142857142858205);
+  const double s211 = NT_FMAD(s13, (0.42857142857143815), s208);
+  const double s212 = s11*s211;
+  const double s214 = s8*s206;
+  const double s215 = 0.21428571428571908;
+  const double s216 = s214*s215;
+  const double s217 = NT_FMAD(s6, s212, s216);
+  const double s218 = s12*s195;
+  const double s219 = s7*s218;
+  const double s221 = s215*s219;
+  const double s222 = NT_FMAD(s8, s217, s221);
+  const double s225 = s222*(-0.85083197564783231);
+  const double s226 = NT_FMAD(s14, s183, s225);
+  const double s228 = s71*s74;
+  const double s229 = NT_FMAD(s1, s63, s228);
+  const double s230 = s14*s229;
+  const double s233 = s188*(0.53293871002119375);
+  const double s234 = NT_FMAD(s5, s230, s233);
+  const double s235 = s14*s65;
+  const double s238 = NT_FMAD(s5, s235, (-1.3333333333333333));
+  const double s239 = s1*s238;
+  const double s241 = s67*s239;
+  const double s242 = NT_FMAD(s0, s234, s241);
+  const double s243 = s12*s242;
+  const double s246 = NT_FMAD(s1, (0.57735026918962495), s0);
+  const double s247 = s14*s246;
+  const double s248 = s5*s247;
+  const double s251 = NT_FMAD(s248, (-0.5), s246);
+  const double s252 = s11*s251;
+  const double s254 = s6*s243;
+  const double s256 = s254*(0.93819418743314065);
+  const double s257 = NT_FMAD(s8, s252, s256);
+  const double s258 = s3*s257;
+  const double s259 = s6*s258;
+  const double s261 = s181*s259;
+  const double s262 = NT_FMAD(s4, s226, s261);
+  const double s263 = s14*s104;
+  const double s264 = s5*s263;
+  const double s267 = NT_FMAD(s264, (0.72168783648703128), s201);
+  const double s268 = s12*s267;
+  const double s269 = s5*s268;
+  const double s270 = s7*s269;
+  const double s273 = s270*(-0.18232113763882529);
+  const double s274 = NT_FMAD(s4, s262, s273);
+  const double s275 = s16*s274;
+  const double s276 = s10*s275;
+  const double s278 = s276*(175.51448183365);
+  return nt_complex_t{0.0, s278};
 }
-static inline double tr62([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr62([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s4 = NT_FMAD(s1, (-0.57735026918962296), s0);
@@ -5725,7 +5714,7 @@ static inline double tr62([[maybe_unused]] const double *f) {
   const double s375 = s373*(-332.55375505322002);
   return s375;
 }
-static inline nt_complex_t tr63([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr63([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = s0*s0;
   const double s2 = f[2];
@@ -5753,7 +5742,7 @@ static inline nt_complex_t tr63([[maybe_unused]] const double *f) {
   const double s37 = s35*(120);
   return nt_complex_t{0.0, s37};
 }
-static inline double tr64([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr64([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s4 = NT_FMAD(s0, (-0.80829037686549665), s1);
@@ -5795,7 +5784,7 @@ static inline double tr64([[maybe_unused]] const double *f) {
   const double s63 = s61*(204);
   return s63;
 }
-static inline double tr65([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr65([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s4 = NT_FMAD(s0, (-0.57735026918961263), s1);
@@ -5822,7 +5811,7 @@ static inline double tr65([[maybe_unused]] const double *f) {
   const double s42 = s40*(-264);
   return s42;
 }
-static inline nt_complex_t tr66([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr66([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s2 = f[11];
   const double s3 = f[3];
@@ -5836,7 +5825,7 @@ static inline nt_complex_t tr66([[maybe_unused]] const double *f) {
   const double s13 = s11*(-288);
   return nt_complex_t{0.0, s13};
 }
-static inline nt_complex_t tr67([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr67([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = f[2];
@@ -5876,7 +5865,7 @@ static inline nt_complex_t tr67([[maybe_unused]] const double *f) {
   const double s62 = s60*(-332.55375505322002);
   return nt_complex_t{0.0, s62};
 }
-static inline double tr68([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr68([[maybe_unused]] const double *f) {
   const double s2 = f[6];
   const double s4 = f[7];
   const double s5 = (-120)*s4;
@@ -5922,7 +5911,7 @@ static inline double tr68([[maybe_unused]] const double *f) {
   const double s74 = s21*s73;
   return s74;
 }
-static inline nt_complex_t tr69([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr69([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = f[2];
@@ -5978,7 +5967,7 @@ static inline nt_complex_t tr69([[maybe_unused]] const double *f) {
   const double s81 = s79*(207.84609690827);
   return nt_complex_t{0.0, s81};
 }
-static inline double tr70([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr70([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s4 = NT_FMAD(s1, (0.23094010767584999), s0);
@@ -6062,7 +6051,7 @@ static inline double tr70([[maybe_unused]] const double *f) {
   const double s129 = s127*(252);
   return s129;
 }
-static inline nt_complex_t tr71([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr71([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = s0*s0;
   const double s2 = f[6];
@@ -6142,7 +6131,7 @@ static inline nt_complex_t tr71([[maybe_unused]] const double *f) {
   const double s114 = s112*(360);
   return nt_complex_t{0.0, s114};
 }
-static inline nt_complex_t tr72([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr72([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = s0*s0;
   const double s2 = f[2];
@@ -6170,7 +6159,7 @@ static inline nt_complex_t tr72([[maybe_unused]] const double *f) {
   const double s37 = s35*(120);
   return nt_complex_t{0.0, s37};
 }
-static inline double tr73([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr73([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s4 = NT_FMAD(s0, (0.57735026918961263), s1);
@@ -6197,7 +6186,7 @@ static inline double tr73([[maybe_unused]] const double *f) {
   const double s42 = s40*(-264);
   return s42;
 }
-static inline double tr74([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr74([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s4 = NT_FMAD(s0, (0.80829037686549665), s1);
@@ -6239,7 +6228,7 @@ static inline double tr74([[maybe_unused]] const double *f) {
   const double s63 = s61*(204);
   return s63;
 }
-static inline nt_complex_t tr75([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr75([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s2 = f[14];
   const double s3 = f[3];
@@ -6253,7 +6242,7 @@ static inline nt_complex_t tr75([[maybe_unused]] const double *f) {
   const double s13 = s11*(-288);
   return nt_complex_t{0.0, s13};
 }
-static inline nt_complex_t tr76([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr76([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = f[2];
@@ -6309,7 +6298,7 @@ static inline nt_complex_t tr76([[maybe_unused]] const double *f) {
   const double s79 = s77*(124.70765814496001);
   return nt_complex_t{0.0, s79};
 }
-static inline double tr77([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr77([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s2 = 0.86602540378443982;
@@ -6392,7 +6381,7 @@ static inline double tr77([[maybe_unused]] const double *f) {
   const double s128 = s126*(-240);
   return s128;
 }
-static inline nt_complex_t tr78([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr78([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = f[2];
@@ -6432,7 +6421,7 @@ static inline nt_complex_t tr78([[maybe_unused]] const double *f) {
   const double s62 = s60*(207.84609690827);
   return nt_complex_t{0.0, s62};
 }
-static inline double tr79([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr79([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s4 = NT_FMAD(s1, (0.28867513459481325), s0);
@@ -6482,7 +6471,7 @@ static inline double tr79([[maybe_unused]] const double *f) {
   const double s78 = s76*(-432);
   return s78;
 }
-static inline nt_complex_t tr80([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr80([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = s0*s0;
   const double s2 = f[6];
@@ -6555,7 +6544,7 @@ static inline nt_complex_t tr80([[maybe_unused]] const double *f) {
   const double s109 = s107*(288);
   return nt_complex_t{0.0, s109};
 }
-static inline nt_complex_t tr81([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr81([[maybe_unused]] const double *f) {
   const double s0 = f[16];
   const double s1 = f[17];
   const double s2 = f[15];
@@ -6583,7 +6572,7 @@ static inline nt_complex_t tr81([[maybe_unused]] const double *f) {
   const double s32 = s30*(9.2376043070339993);
   return nt_complex_t{0.0, s32};
 }
-static inline double tr82([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr82([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s4 = NT_FMAD(s0, (0.57735026918962296), s1);
@@ -6612,7 +6601,7 @@ static inline double tr82([[maybe_unused]] const double *f) {
   const double s34 = s32*(9.2376043070339993);
   return s34;
 }
-static inline double tr83([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr83([[maybe_unused]] const double *f) {
   const double s0 = 8;
   const double s1 = -2.6666666666666998;
   const double s3 = f[7];
@@ -6642,7 +6631,7 @@ static inline double tr83([[maybe_unused]] const double *f) {
   const double s35 = s33*s34;
   return s35;
 }
-static inline nt_complex_t tr84([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr84([[maybe_unused]] const double *f) {
   const double s0 = f[16];
   const double s1 = f[17];
   const double s2 = f[15];
@@ -6672,7 +6661,7 @@ static inline nt_complex_t tr84([[maybe_unused]] const double *f) {
   const double s37 = s35*(10.666666666667);
   return nt_complex_t{0.0, s37};
 }
-static inline double tr85([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr85([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s4 = NT_FMAD(s0, (-0.57735026918962296), s1);
@@ -6701,7 +6690,7 @@ static inline double tr85([[maybe_unused]] const double *f) {
   const double s34 = s32*(9.2376043070339993);
   return s34;
 }
-static inline nt_complex_t tr86([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr86([[maybe_unused]] const double *f) {
   const double s0 = f[16];
   const double s1 = f[17];
   const double s2 = f[15];
@@ -6725,7 +6714,7 @@ static inline nt_complex_t tr86([[maybe_unused]] const double *f) {
   const double s24 = s22*(-8);
   return nt_complex_t{0.0, s24};
 }
-static inline nt_complex_t tr87([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr87([[maybe_unused]] const double *f) {
   const double s0 = f[16];
   const double s1 = f[17];
   const double s2 = f[15];
@@ -6755,7 +6744,7 @@ static inline nt_complex_t tr87([[maybe_unused]] const double *f) {
   const double s37 = s35*(-10.666666666667);
   return nt_complex_t{0.0, s37};
 }
-static inline double tr88([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr88([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s3 = NT_FMAD(s0, s0, (-0.24999999999999531));
   const double s4 = f[6];
@@ -6781,7 +6770,7 @@ static inline double tr88([[maybe_unused]] const double *f) {
   const double s31 = s29*(10.666666666667);
   return s31;
 }
-static inline nt_complex_t tr89([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr89([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = s0*s0;
@@ -6826,7 +6815,7 @@ static inline nt_complex_t tr89([[maybe_unused]] const double *f) {
   const double s66 = s64*(23.094010767585001);
   return nt_complex_t{0.0, s66};
 }
-static inline double tr90([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr90([[maybe_unused]] const double *f) {
   const double s2 = f[7];
   const double s4 = f[6];
   const double s5 = (-13.856406460551)*s4;
@@ -6866,7 +6855,7 @@ static inline double tr90([[maybe_unused]] const double *f) {
   const double s57 = s30*s56;
   return s57;
 }
-static inline double tr91([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr91([[maybe_unused]] const double *f) {
   const double s2 = f[6];
   const double s4 = f[7];
   const double s5 = (-5.3333333333333002)*s4;
@@ -6908,7 +6897,7 @@ static inline double tr91([[maybe_unused]] const double *f) {
   const double s65 = s43*s64;
   return s65;
 }
-static inline nt_complex_t tr92([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr92([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = s0*s0;
@@ -6947,7 +6936,7 @@ static inline nt_complex_t tr92([[maybe_unused]] const double *f) {
   const double s54 = s52*(-33.333333333333002);
   return nt_complex_t{0.0, s54};
 }
-static inline nt_complex_t tr93([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr93([[maybe_unused]] const double *f) {
   const double s0 = f[16];
   const double s1 = f[17];
   const double s2 = f[15];
@@ -6995,7 +6984,7 @@ static inline nt_complex_t tr93([[maybe_unused]] const double *f) {
   const double s68 = s66*(-27.712812921102);
   return nt_complex_t{0.0, s68};
 }
-static inline double tr94([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr94([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s4 = NT_FMAD(s0, (0.5773502691896446), s1);
@@ -7040,7 +7029,7 @@ static inline double tr94([[maybe_unused]] const double *f) {
   const double s67 = s65*(41.569219381652999);
   return s67;
 }
-static inline double tr95([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr95([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = -0.5773502691896446;
@@ -7085,7 +7074,7 @@ static inline double tr95([[maybe_unused]] const double *f) {
   const double s62 = s60*(18.475208614067999);
   return s62;
 }
-static inline nt_complex_t tr96([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr96([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = s0*s0;
   const double s2 = f[16];
@@ -7115,7 +7104,7 @@ static inline nt_complex_t tr96([[maybe_unused]] const double *f) {
   const double s37 = s35*(27.712812921102);
   return nt_complex_t{0.0, s37};
 }
-static inline nt_complex_t tr97([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr97([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s2 = s0*s0;
@@ -7193,7 +7182,7 @@ static inline nt_complex_t tr97([[maybe_unused]] const double *f) {
   const double s108 = s106*(36.950417228135997);
   return nt_complex_t{0.0, s108};
 }
-static inline double tr98([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr98([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s4 = NT_FMAD(s1, (-0.2886751345948223), s0);
@@ -7257,7 +7246,7 @@ static inline double tr98([[maybe_unused]] const double *f) {
   const double s104 = s102*(87.757240916822994);
   return s104;
 }
-static inline nt_complex_t tr99([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr99([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = s0*s0;
@@ -7300,7 +7289,7 @@ static inline nt_complex_t tr99([[maybe_unused]] const double *f) {
   const double s62 = s60*(-18.475208614067999);
   return nt_complex_t{0.0, s62};
 }
-static inline double tr100([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr100([[maybe_unused]] const double *f) {
   const double s2 = f[6];
   const double s4 = f[7];
   const double s5 = (18.475208614067999)*s4;
@@ -7340,7 +7329,7 @@ static inline double tr100([[maybe_unused]] const double *f) {
   const double s58 = s37*s57;
   return s58;
 }
-static inline double tr101([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr101([[maybe_unused]] const double *f) {
   const double s2 = f[7];
   const double s4 = f[6];
   const double s5 = (13.856406460551)*s4;
@@ -7379,7 +7368,7 @@ static inline double tr101([[maybe_unused]] const double *f) {
   const double s57 = s30*s56;
   return s57;
 }
-static inline nt_complex_t tr102([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr102([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = s0*s0;
@@ -7418,7 +7407,7 @@ static inline nt_complex_t tr102([[maybe_unused]] const double *f) {
   const double s51 = s11*s50;
   return nt_complex_t{0.0, s51};
 }
-static inline nt_complex_t tr103([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr103([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = s0*s0;
@@ -7469,7 +7458,7 @@ static inline nt_complex_t tr103([[maybe_unused]] const double *f) {
   const double s70 = s68*(40);
   return nt_complex_t{0.0, s70};
 }
-static inline double tr104([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr104([[maybe_unused]] const double *f) {
   const double s3 = f[7];
   const double s4 = s3*s3;
   const double s6 = NT_FMAD((16), s4, (4));
@@ -7511,7 +7500,7 @@ static inline double tr104([[maybe_unused]] const double *f) {
   const double s69 = s40*s68;
   return s69;
 }
-static inline nt_complex_t tr105([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr105([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = s0*s0;
@@ -7587,7 +7576,7 @@ static inline nt_complex_t tr105([[maybe_unused]] const double *f) {
   const double s112 = s110*(40);
   return nt_complex_t{0.0, s112};
 }
-static inline double tr106([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr106([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[7];
   const double s4 = NT_FMAD(s1, (0.2886751345948223), s0);
@@ -7652,7 +7641,7 @@ static inline double tr106([[maybe_unused]] const double *f) {
   const double s103 = s101*(60.044427995721001);
   return s103;
 }
-static inline nt_complex_t tr107([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr107([[maybe_unused]] const double *f) {
   const double s0 = f[7];
   const double s1 = f[6];
   const double s2 = s0*s0;
@@ -7675,7 +7664,7 @@ static inline nt_complex_t tr107([[maybe_unused]] const double *f) {
   const double s22 = s0*s17;
   const double s24 = s22*(0.57735026918962495);
   const double s25 = NT_FMAD(s1, s20, s24);
-  const double s28 = NT_FMAD(s14, (-0.058823529411764601), s15);
+  const double s28 = NT_FMAD(s14, (-0.058823529411763956), s15);
   const double s29 = s9*s17;
   const double s32 = NT_FMAD(s29, (-0.35294117647058376), s28);
   const double s33 = s0*s25;

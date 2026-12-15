@@ -31,7 +31,7 @@ static inline void fill(double *f, [[maybe_unused]] double l0, [[maybe_unused]] 
   f[3] = l0;
   f[4] = p0;
 }
-static inline nt_complex_t tr0([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr0([[maybe_unused]] const double *f) {
   const double s0 = f[2];
   const double s1 = f[1];
   const double s2 = f[4];
@@ -44,5 +44,5 @@ static inline nt_complex_t tr0([[maybe_unused]] const double *f) {
   const double s11 = s9*(24);
   return nt_complex_t{0.0, s11};
 }
-static inline nt_complex_t tr1(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_complex_t tr1(const double *f) { return tr0(f); }
 }} // namespace numtracer_kernels::cplxrtro_num

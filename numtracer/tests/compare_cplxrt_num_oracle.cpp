@@ -5,11 +5,11 @@
 // performs every complex multiplication in C++, including the complex denominator, and is therefore
 // correct by construction. Its real part is the oracle for the two real bodies compiled elsewhere.
 //
-// The macro must be forced BEFORE the kernel header pulls in the generated numtrace_verdict.hh.
+// The macro must be forced BEFORE the kernel header pulls in the flow's generated verdict header.
 // Including that header first is what makes this legal rather than a redefinition: it is `#pragma
-// once`, so the kernel header's own `#include "numtrace_verdict.hh"` is then a no-op and the #undef
-// below is not overwritten.
-#include "numtrace_verdict.hh"
+// once`, so the kernel header's own include of it is then a no-op and the #undef below is not
+// overwritten.
+#include "numtrace_verdict_cplxrt_num.hh"
 #undef NT_CPLXRT_NUM_VERDICT
 #define NT_CPLXRT_NUM_VERDICT 0
 

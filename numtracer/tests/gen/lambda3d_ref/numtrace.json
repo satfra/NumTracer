@@ -23,6 +23,6 @@
 	"kernels":"Lambda3DSmallRef_num_kernels.hh",
 	"probe":"probe_lambda3d_small_ref.cpp",
 	"verdict_macro":"NT_LAMBDA3D_SMALL_REF_VERDICT",
-	"verdict":"numtrace_verdict.hh",
+	"verdict":"numtrace_verdict_lambda3d_small_ref.hh",
 	"generated":1
 }

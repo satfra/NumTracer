@@ -3,11 +3,14 @@
 // ==========================================================================
 
 #pragma once
+
 #include "numtracer/network/network.hpp"
 #include "numtracer/network/dirac.hpp"
 #include <vector>
 #include "numtracer/engine/contract_dressed.hpp"
+
 using namespace numtracer;
+
 const LorentzNet& lc0();
 const LorentzNet& lc1();
 const LorentzNet& lc2();

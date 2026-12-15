@@ -154,7 +154,7 @@ ntGroupKernel[fronts_List, className_String, consts_List, multiReturn_String, sh
     tracesIncludes = Map[ntRelativePath[groupDir, #["TracesFile"]]&, fronts];
     verdictIncludes =
       If[complexQ && !o["ComplexEndProjection"],
-        Map[FileNameJoin[{FileNameDrop[ntRelativePath[groupDir, #["TracesFile"]], -1], ntVerdictFile}]&, fronts],
+        Map[FileNameJoin[{FileNameDrop[ntRelativePath[groupDir, #["TracesFile"]], -1], ntVerdictFile[#["Options"]["Namespace"]]}]&, fronts],
         {}];
     header =
       ntApplyTraceComplexOverride[

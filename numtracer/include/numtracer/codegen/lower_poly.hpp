@@ -9,9 +9,10 @@
 ///
 /// This header is the front half of the lowering: it interns every leaf in the env (raw symbols,
 /// 1/k² atoms, dressings, and the two halves of complex leaves), drops round-off-sized coefficients,
-/// snaps the rest to @ref kCoeffSnapDigits digits, and splits the polynomial into real and imaginary
-/// monomial lists. `gdetail::best_into` (codegen/gen.hpp) then picks a Horner ordering and the Horner
-/// core (codegen/lower.hpp) emits the instructions; neither of those knows about @ref Poly.
+/// snaps the rest to @ref kCoeffSnapDigits digits, merges those that are equal up to noise
+/// (@ref merge_near_coeffs), and splits the polynomial into real and imaginary monomial lists.
+/// `gdetail::best_into` (codegen/gen.hpp) then picks a Horner ordering and the Horner core
+/// (codegen/lower.hpp) emits the instructions; neither of those knows about @ref Poly.
 ///
 /// Layout: declarations first (always visible), then the bodies, which compile only in the library
 /// TU or a header-only build (see core/export.hpp).
@@ -89,6 +90,12 @@ namespace numtracer::inline network
   /// The bit-exact folds (`== 1.0` in `rmul`, `== 0.0` in `rconst`) miss for the same reason,
   /// emitting free multiplies.
   ///
+  /// A fixed grid does not catch every pair: a value near a rounding midpoint lands on either side of it
+  /// (81√3/2 = 70.14805770653953 snaps to ...6539 or ...6540), and on dense traces the noise exceeds a
+  /// grid step. @ref merge_near_coeffs follows the snap and merges those within each trace.
+  /// The snap stays: it maps a value to the same result in every trace and every kernel, which the
+  /// per-trace merge cannot.
+  ///
   /// The trace sums cancel heavily (a coefficient perturbation is amplified ~1e6), so do NOT pick
   /// this from the literal-collapse count alone: 14 captures the speed win at no accuracy cost, 12
   /// buys a further 2% for a 1000x accuracy loss. Re-measure the table in
@@ -99,8 +106,8 @@ namespace numtracer::inline network
   ///
   /// Applied at the single point where a polynomial coefficient becomes a codegen `LMono::c` — i.e.
   /// AFTER all polynomial arithmetic and after the noise prune (`ldetail::prune_tol`) — so it cannot
-  /// perturb a cancellation, only canonicalise what survived. Perturbation is ~1e-12 relative, three
-  /// orders below the numeric-vs-FORM correctness gate.
+  /// perturb a cancellation, only canonicalise what survived. The shift is at most half a unit in the
+  /// 14th digit, 5e-14 relative.
   ///
   /// It is also the chokepoint where a NON-FINITE coefficient is caught. Nothing downstream stops one:
   /// `RBuilder::ieq` (`codegen/real_cse.hpp`) compares constants with `==`, so a NaN never matches
@@ -117,6 +124,88 @@ namespace numtracer::inline network
     char buf[40];
     std::snprintf(buf, sizeof(buf), "%.*e", kCoeffSnapDigits - 1, v);
     return std::strtod(buf, nullptr);
+  }
+
+  /// @brief Largest relative shift @ref merge_near_coeffs applies to a coefficient: the largest shift
+  ///        @ref snap_coeff applies, half a unit in the 14th significant digit of a mantissa 1.x.
+  inline constexpr double kCoeffMergeMaxShift = 5e-14;
+
+  namespace ldetail
+  {
+    /// @brief The decimal with the fewest significant digits in [@p lo, @p hi], the one nearest the middle
+    ///        among those. The nearest d-digit decimal to the middle is in the interval whenever any is.
+    inline double shortest_decimal(double lo, double hi)
+    {
+      const double mid = lo + (hi - lo) / 2;
+      char buf[40];
+      for (int d = 1; d < 17; ++d) {
+        std::snprintf(buf, sizeof(buf), "%.*e", d - 1, mid);
+        const double r = std::strtod(buf, nullptr);
+        if (r >= lo && r <= hi) return r;
+      }
+      return mid;
+    }
+
+    /// @brief Set `rep[b, e)` to the merged value of the sorted positive magnitudes `mag[b, e)`, a run
+    ///        of linked neighbours, splitting the run at its largest relative gap while its members
+    ///        admit no common value within @ref kCoeffMergeMaxShift of each.
+    inline void merge_run(const std::vector<double> &mag, std::size_t b, std::size_t e, std::vector<double> &rep)
+    {
+      constexpr double shift = kCoeffMergeMaxShift;
+      const double lo = mag[b], hi = mag[e - 1];
+      const double L = std::max(lo, hi * (1 - shift)), U = std::min(hi, lo * (1 + shift));
+      const bool hasOne = lo <= 1.0 && 1.0 <= hi; // 1 is a member, and it must stay exact
+      if (hasOne ? L <= 1.0 && 1.0 <= U : L <= U) {
+        const double r = hasOne ? 1.0 : e - b == 1 ? lo : shortest_decimal(L, U);
+        std::fill(rep.begin() + static_cast<std::ptrdiff_t>(b), rep.begin() + static_cast<std::ptrdiff_t>(e), r);
+        return;
+      }
+      std::size_t k = b + 1;
+      double widest = -1.0;
+      for (std::size_t i = b; i + 1 < e; ++i)
+        if (const double g = (mag[i + 1] - mag[i]) / mag[i]; g > widest) {
+          widest = g;
+          k = i + 1;
+        }
+      merge_run(mag, b, k, rep);
+      merge_run(mag, k, e, rep);
+    }
+  } // namespace ldetail
+
+  /// @brief Replace the coefficients of one lowering (@p re and @p im together: one emitted trace) that
+  ///        are equal up to noise by one common value, so the Horner lowering and the CSE see them equal.
+  ///
+  /// The magnitudes are sorted, with 1 always among them, and neighbours less than twice
+  /// @ref kCoeffMergeMaxShift apart (relative) are linked. Each chain of links becomes one value: the
+  /// decimal with the fewest significant digits within @ref kCoeffMergeMaxShift of every member, nearest
+  /// the middle among those. A chain through 1 becomes exactly 1. A chain too wide for one value is
+  /// split at its largest gap until every piece fits. Signs are kept. The result depends only on the
+  /// set of coefficients, not on their order.
+  ///
+  /// Only these leaf coefficients are merged, never the constants the Horner lowering derives from them
+  /// (ratios, sums): together with its branch scalar, a derived constant reproduces the coefficients of
+  /// its whole subtree, and moving it shifts all of them alike, which the cancelling trace sums amplify
+  /// (docs/NUMTRACER_DESIGN_NOTES.md).
+  inline void merge_near_coeffs(std::vector<network::LMono> &re, std::vector<network::LMono> &im)
+  {
+    std::vector<double> mag{1.0};
+    for (const auto *ms : {&re, &im})
+      for (const network::LMono &m : *ms)
+        if (m.c != 0.0) mag.push_back(std::fabs(m.c));
+    std::sort(mag.begin(), mag.end());
+    mag.erase(std::unique(mag.begin(), mag.end()), mag.end());
+    std::vector<double> rep(mag.size());
+    for (std::size_t b = 0, e = 1; b < mag.size(); b = e++) {
+      while (e < mag.size() && mag[e] - mag[e - 1] <= 2 * kCoeffMergeMaxShift * mag[e - 1])
+        ++e;
+      ldetail::merge_run(mag, b, e, rep);
+    }
+    for (auto *ms : {&re, &im})
+      for (network::LMono &m : *ms)
+        if (m.c != 0.0) {
+          const auto at = std::lower_bound(mag.begin(), mag.end(), std::fabs(m.c)) - mag.begin();
+          m.c = std::copysign(rep[static_cast<std::size_t>(at)], m.c);
+        }
   }
 
 #if NUMTRACER_DEFINE_BODIES
@@ -351,6 +440,7 @@ namespace numtracer::inline network
           append_monos_cplx(ch, g, cplx, monosRe, monosIm);
         else
           append_monos(ch, g, cplx, monosRe, monosIm);
+      merge_near_coeffs(monosRe, monosIm);
       dump_polystats(nTerms, monosRe);
       const int reRoot = network::gdetail::best_into(std::move(monosRe), builder);
       if (!cplx) {

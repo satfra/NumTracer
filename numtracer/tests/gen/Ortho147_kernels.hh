@@ -10,41 +10,240 @@
 #define NT_FMAD(a, b, c) fma(a, b, c)
 #endif
 #endif
+#ifndef NUMTRACER_NT_ZERO_T
+#define NUMTRACER_NT_ZERO_T
+#include <type_traits>
+// nt_zero_t: the value of a trace that is identically zero. Arithmetic with it folds at compile time
+// (x * 0 -> 0, x + 0 -> x, fma(a, 0, c) -> c), so the term it multiplies is dropped together with every
+// dressing lookup only that term reads; where a number is required it converts to 0.
+#if defined(__CUDACC__) || defined(__HIPCC__)
+#define NUMTRACER_ZERO_FN __host__ __device__ constexpr
+#else
+#define NUMTRACER_ZERO_FN constexpr
+#endif
+namespace numtracer::zero_trace
+{
+  struct nt_zero_t {
+    NUMTRACER_ZERO_FN operator double() const { return 0.; }
+    NUMTRACER_ZERO_FN nt_zero_t real() const { return {}; }
+    NUMTRACER_ZERO_FN nt_zero_t imag() const { return {}; }
+  };
+  NUMTRACER_ZERO_FN nt_zero_t operator+(nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator-(nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator+(nt_zero_t, nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator-(nt_zero_t, nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator*(nt_zero_t, nt_zero_t) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN T operator+(const T &a, nt_zero_t) { return a; }
+  template <class T> NUMTRACER_ZERO_FN T operator+(nt_zero_t, const T &a) { return a; }
+  template <class T> NUMTRACER_ZERO_FN T operator-(const T &a, nt_zero_t) { return a; }
+  template <class T> NUMTRACER_ZERO_FN auto operator-(nt_zero_t, const T &a) { return -a; }
+  template <class T> NUMTRACER_ZERO_FN nt_zero_t operator*(const T &, nt_zero_t) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN nt_zero_t operator*(nt_zero_t, const T &) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN nt_zero_t operator/(nt_zero_t, const T &) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN T &operator+=(T &a, nt_zero_t) { return a; }
+  template <class T> NUMTRACER_ZERO_FN T &operator-=(T &a, nt_zero_t) { return a; }
+  template <class A, class C> NUMTRACER_ZERO_FN C fma(const A &, nt_zero_t, const C &c) { return c; }
+  template <class B, class C> NUMTRACER_ZERO_FN C fma(nt_zero_t, const B &, const C &c) { return c; }
+  template <class C> NUMTRACER_ZERO_FN C fma(nt_zero_t, nt_zero_t, const C &c) { return c; }
+  template <int n>
+    requires(n > 0)
+  NUMTRACER_ZERO_FN nt_zero_t powr(nt_zero_t) { return {}; }
+} // namespace numtracer::zero_trace
+// No common type with anything else: templates that name std::common_type_t<R1, R2> in their signature, such as
+// Kokkos::complex's operator*(complex<R1>, R2), would otherwise be viable through the conversion to double and tie
+// with the overloads above.
+template <class T>
+  requires std::is_same_v<T, std::decay_t<T>>
+struct std::common_type<T, numtracer::zero_trace::nt_zero_t> {};
+template <class T>
+  requires std::is_same_v<T, std::decay_t<T>>
+struct std::common_type<numtracer::zero_trace::nt_zero_t, T> {};
+template <> struct std::common_type<numtracer::zero_trace::nt_zero_t, numtracer::zero_trace::nt_zero_t> {
+  using type = numtracer::zero_trace::nt_zero_t;
+};
+#endif
 namespace numtracer_kernels { namespace ortho147 {
+using ::numtracer::zero_trace::nt_zero_t;
 template<int N> static inline double powr(double x){ double r=1.0; for(int i=0;i<(N<0?-N:N);++i) r*=x; return N<0?1.0/r:r; }
 // fundamental-symbol env layout (fill f[i] per call):
-//   f[0] = var(2)
-//   f[1] = var(1)
-//   f[2] = var(3)
-static inline constexpr int nenv = 3;
+//   f[0] = var(4)
+//   f[1] = var(5)
+//   f[2] = inv(12)
+//   f[3] = var(2)
+//   f[4] = var(1)
+//   f[5] = var(3)
+//   f[6] = var(0)
+static inline constexpr int nenv = 7;
 static inline void fill(double *f, [[maybe_unused]] double l1, [[maybe_unused]] double cos1, [[maybe_unused]] double cos2, [[maybe_unused]] double p1m, [[maybe_unused]] double p2m, [[maybe_unused]] double cosP) {
   f[0] = p1m;
-  f[1] = sqrt(1. - powr<2>(cosP));
-  f[2] = p2m;
+  f[1] = p2m;
+  f[2] = 1.0/((1.00000000000000000e+00)*(p2m)*(p2m) + (1.00000000000000000e+00)*(p1m)*(p1m) - (2.00000000000000000e+00)*(cosP)*(p1m)*(p2m) - (2.00000000000000000e+00)*(sqrt(1. - powr<2>(cosP)))*(sqrt(1. - powr<2>(cosP)))*(p2m)*(p2m) + (1.00000000000000000e+00)*(sqrt(1. - powr<2>(cosP)))*(sqrt(1. - powr<2>(cosP)))*(p2m)*(p2m) + (2.00000000000000000e+00)*(cosP)*(p1m)*(p2m) - (2.00000000000000000e+00)*(cosP)*(cosP)*(p2m)*(p2m) + (1.00000000000000000e+00)*(cosP)*(cosP)*(p2m)*(p2m));
+  f[3] = cosP;
+  f[4] = sqrt(1. - powr<2>(cosP));
+  f[5] = sqrt(1. - powr<2>(cosP));
+  f[6] = cosP;
 }
-static inline double tr0([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr0([[maybe_unused]] const double *f) {
   return (48);
 }
-static inline double tr1([[maybe_unused]] const double *f) {
-  return 0.0;
+template <int = 0> static inline nt_zero_t tr1([[maybe_unused]] const double *f) {
+  return {};
 }
-static inline double tr2([[maybe_unused]] const double *f) {
-  const double s0 = f[0];
-  const double s1 = s0*s0;
-  const double s3 = s1*(-48);
-  return s3;
+template <int = 0> static inline nt_zero_t tr2(const double *f) { return tr1(f); }
+template <int = 0> static inline double tr3([[maybe_unused]] const double *f) {
+  const double s0 = 128;
+  const double s1 = -64;
+  const double s2 = f[6];
+  const double s4 = f[3];
+  const double s5 = s0*s4;
+  const double s6 = NT_FMAD(s1, s2, s5);
+  const double s7 = 384;
+  const double s8 = f[5];
+  const double s9 = s7*s8;
+  const double s10 = f[4];
+  const double s12 = NT_FMAD(s9, s10, s1);
+  const double s14 = NT_FMAD(s2, s6, s12);
+  const double s15 = -128;
+  const double s16 = s8*s15;
+  const double s17 = s10*s16;
+  const double s18 = s15+s17;
+  const double s20 = s4*s14;
+  const double s21 = NT_FMAD(s2, s18, s20);
+  const double s22 = -384;
+  const double s23 = 256;
+  const double s24 = s17+s23;
+  const double s25 = s4*s4;
+  const double s27 = NT_FMAD(s22, s25, s24);
+  const double s29 = NT_FMAD(s10, s27, s16);
+  const double s31 = s2*s21;
+  const double s32 = NT_FMAD(s10, s29, s31);
+  const double s33 = -256;
+  const double s34 = s2*s33;
+  const double s35 = s4*s7;
+  const double s36 = s34+s35;
+  const double s38 = s8*(768);
+  const double s40 = NT_FMAD(s10, s38, s15);
+  const double s42 = NT_FMAD(s2, s36, s40);
+  const double s43 = s8*s22;
+  const double s45 = NT_FMAD(s10, s43, s22);
+  const double s46 = s2*s45;
+  const double s48 = NT_FMAD(s4, s42, s46);
+  const double s49 = f[0];
+  const double s51 = f[1];
+  const double s52 = s32*s51;
+  const double s53 = NT_FMAD(s48, s49, s52);
+  const double s54 = 64;
+  const double s56 = NT_FMAD(s10, s54, s16);
+  const double s57 = s2*s2;
+  const double s59 = NT_FMAD(s54, s57, s54);
+  const double s60 = s10*s56;
+  const double s61 = s59+s60;
+  const double s62 = s2*s23;
+  const double s64 = s51*s61;
+  const double s65 = NT_FMAD(s49, s62, s64);
+  const double s67 = s0*s10;
+  const double s68 = NT_FMAD(s8, s33, s67);
+  const double s70 = NT_FMAD(s10, s68, s0);
+  const double s72 = s2*s65;
+  const double s73 = NT_FMAD(s49, s70, s72);
+  const double s75 = NT_FMAD(s4, s53, s73);
+  const double s76 = s54+s60;
+  const double s77 = s4*s22;
+  const double s79 = s51*s76;
+  const double s80 = NT_FMAD(s49, s77, s79);
+  const double s82 = s4*s80;
+  const double s83 = NT_FMAD(s24, s49, s82);
+  const double s85 = s10*s83;
+  const double s86 = NT_FMAD(s16, s49, s85);
+  const double s87 = s10*s86;
+  const double s89 = s2*s75;
+  const double s90 = NT_FMAD(s4, s87, s89);
+  const double s92 = NT_FMAD(s2, s22, s35);
+  const double s94 = NT_FMAD(s2, s92, s12);
+  const double s96 = NT_FMAD(s4, s94, s46);
+  const double s98 = NT_FMAD(s7, s57, s54);
+  const double s99 = s60+s98;
+  const double s101 = NT_FMAD(s4, s96, s99);
+  const double s102 = s49*s49;
+  const double s104 = s51*s90;
+  const double s105 = NT_FMAD(s101, s102, s104);
+  const double s106 = s5+s34;
+  const double s108 = NT_FMAD(s4, s106, s18);
+  const double s110 = NT_FMAD(s4, s108, s62);
+  const double s111 = s49*s102;
+  const double s113 = s51*s105;
+  const double s114 = NT_FMAD(s110, s111, s113);
+  const double s116 = NT_FMAD(s1, s25, s54);
+  const double s117 = s49*s111;
+  const double s119 = s51*s114;
+  const double s120 = NT_FMAD(s116, s117, s119);
+  const double s121 = f[2];
+  const double s122 = s120*s121;
+  const double s123 = s51*s51;
+  const double s124 = s122*s123;
+  return s124;
 }
-static inline double tr3(const double *f) { return tr1(f); }
-static inline double tr4([[maybe_unused]] const double *f) {
-  const double s0 = f[2];
-  const double s1 = s0*s0;
-  const double s2 = f[1];
-  const double s3 = s2*s2;
-  const double s4 = s1*s3;
-  const double s5 = f[0];
-  const double s6 = s5*s5;
-  const double s7 = s4*s6;
-  const double s9 = s7*(64);
-  return s9;
+template <int = 0> static inline double tr4([[maybe_unused]] const double *f) {
+  const double s0 = f[3];
+  const double s1 = f[6];
+  const double s2 = -0.25;
+  const double s4 = NT_FMAD(s1, s2, s0);
+  const double s5 = f[5];
+  const double s6 = f[4];
+  const double s7 = -0.5;
+  const double s9 = NT_FMAD(s6, s7, s5);
+  const double s10 = s0*s0;
+  const double s12 = s10+(0.5);
+  const double s13 = s6*s9;
+  [[maybe_unused]] const double s14 = -1;
+  const double s16 = s13-s12;
+  [[maybe_unused]] const double s18 = 1;
+  const double s19 = NT_FMAD(s1, s4, s16);
+  const double s20 = s7+s13;
+  const double s21 = s0*s20;
+  const double s22 = s1*s19;
+  const double s24 = NT_FMAD(s7, s22, s21);
+  const double s26 = NT_FMAD(s2, s6, s5);
+  const double s28 = s10+(-1.5);
+  const double s30 = NT_FMAD(s6, s26, s28);
+  const double s32 = NT_FMAD(s6, s30, s5);
+  const double s34 = NT_FMAD(s6, s32, s2);
+  const double s36 = s7*s34;
+  const double s37 = NT_FMAD(s1, s24, s36);
+  const double s38 = -0.33333333333333331;
+  const double s40 = NT_FMAD(s1, s38, s0);
+  const double s43 = s16*(0.66666666666666663);
+  const double s44 = NT_FMAD(s1, s40, s43);
+  const double s46 = -0.66666666666666663;
+  const double s47 = s21*s46;
+  const double s48 = NT_FMAD(s1, s44, s47);
+  const double s49 = f[0];
+  const double s51 = f[1];
+  const double s52 = s37*s51;
+  const double s53 = s46*s52;
+  const double s54 = NT_FMAD(s48, s49, s53);
+  const double s56 = NT_FMAD(s1, s7, s0);
+  const double s57 = s1*s56;
+  const double s58 = 0.33333333333333331;
+  const double s60 = NT_FMAD(s16, s58, s57);
+  const double s61 = s49*s49;
+  const double s63 = s51*s54;
+  const double s64 = NT_FMAD(s60, s61, s63);
+  const double s65 = s20+s57;
+  const double s66 = f[2];
+  const double s68 = s58*s65;
+  const double s69 = NT_FMAD(s64, s66, s68);
+  const double s71 = s1-s0;
+  const double s72 = s66*s71;
+  const double s74 = NT_FMAD(s61, s72, s71);
+  const double s75 = s49*s74;
+  const double s77 = s38*s75;
+  const double s78 = NT_FMAD(s51, s69, s77);
+  const double s81 = NT_FMAD(s61, s66, (2));
+  const double s82 = s61*s81;
+  const double s85 = s82*(-0.083333333333333329);
+  const double s86 = NT_FMAD(s51, s78, s85);
+  const double s88 = s86*(192);
+  return s88;
 }
 }} // namespace numtracer_kernels::ortho147

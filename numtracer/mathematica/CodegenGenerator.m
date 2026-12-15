@@ -878,7 +878,14 @@ ntGenMainEmission[ncomp_, nsInner_, kernelNs_, fillArgSig_, complexQ_, hasDresse
             ""
           ] <> "\";\n",
         "  numtracer::codegen::emit_fma_macros(std::cout);\n",
+(* nt_zero_t, the return type of an identically zero trace, is defined only in a traces header that has one;
+   a table whose cleared numerator prunes to nothing is emitted as one too (emit_table_trace) *)
+        "  const bool ntZeroTraces = std::any_of(progs.begin(), progs.end(), zero_program)" <>
+          If[ttSpec === None, "",
+            "\n    || std::any_of(tabs.begin(), tabs.end(), [](const auto &t) { return t && t->pieces.empty(); })"] <> ";\n",
+        "  if(ntZeroTraces) emit_zero_type(std::cout);\n",
         "  std::cout << \"namespace " <> kernelNs <> " { namespace \" << hns << \" {\\n\";\n",
+        "  if(ntZeroTraces) std::cout << \"using ::numtracer::zero_trace::nt_zero_t;\\n\";\n",
         If[complexQ,
           "  std::cout << \"#ifndef NT_TRACE_COMPLEX\\n#define NT_TRACE_COMPLEX std::complex<" <> $ntRealT <> ">\\n#endif\\nusing nt_complex_t = NT_TRACE_COMPLEX;\\n\";\n",
           ""],

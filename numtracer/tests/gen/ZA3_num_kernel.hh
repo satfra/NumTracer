@@ -6,7 +6,7 @@
 #define NT_TRACE_COMPLEX DiFfRG::complex<double>
 #endif
 #include "ZA3_num_kernels.hh"
-#include "numtrace_verdict.hh"
+#include "numtrace_verdict_za3_num.hh"
 
 namespace DiFfRG
 {
@@ -24,13 +24,16 @@ namespace DiFfRG
       const double cosl1p1 = cos1;
       const double cosl1p2 = 0.5 * (-cos1 + sqrt(3. - 3. * powr<2>(cos1)) * cos2);
       const double cosl1p3 = 0.5 * (-cos1 - sqrt(3. - 3. * powr<2>(cos1)) * cos2);
+      [[maybe_unused]] const auto ntglk0 = RF(powr<2>(k), powr<2>(l1));
+      [[maybe_unused]] const auto ntglk1 = RF(powr<2>(k), powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p));
+      [[maybe_unused]] const auto ntglk2 = RF(powr<2>(k), powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p));
       double fenv[(DiFfRG::za3_num::nenv) > 0 ? (DiFfRG::za3_num::nenv) : 1];
-      const double dr_0 = Mq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
-      const double dr_1 = -sqrt(powr<-1>(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p))) * RF(powr<2>(k), powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)) * Zq(k) - Zq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
-      const double dr_2 = Mq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-      const double dr_3 = -sqrt(powr<-1>(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))) * RF(powr<2>(k), powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)) * Zq(k) - Zq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-      const double dr_4 = Mq(l1);
-      const double dr_5 = -powr<-1>(l1) * RF(powr<2>(k), powr<2>(l1)) * Zq(k) - Zq(l1);
+      const double dr_0 = Mq(l1);
+      const double dr_1 = -powr<-1>(l1) * ntglk0 * Zq(k) - Zq(l1);
+      const double dr_2 = Mq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
+      const double dr_3 = -ntglk1 * powr<-1>(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p))) * Zq(k) - Zq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
+      const double dr_4 = Mq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+      const double dr_5 = -ntglk2 * powr<-1>(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))) * Zq(k) - Zq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
       DiFfRG::za3_num::fill(fenv, l1, cos1, cos2, p, dr_0, dr_1, dr_2, dr_3, dr_4, dr_5);
       const auto _interp1 = ntRe(DiFfRG::za3_num::tr0(fenv));
       const auto _interp2 = RBdot(powr<2>(k), powr<2>(l1));
@@ -59,12 +62,12 @@ namespace DiFfRG
       const auto _interp25 = Zc(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
       const auto _interp26 = Zc(sqrt(powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
       const auto _den1 = powr<-1>(1. + powr<6>(k));
-      const auto _den2 = powr<-2>(_interp3 * _interp4 + _interp7 * powr<2>(l1));
-      const auto _den3 = powr<-2>(_interp21 * _interp4 + _interp24 * powr<2>(l1));
-      const auto _den4 = powr<-1>(_interp3 * _interp8 + _interp9 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-      const auto _den5 = -powr<-1>(_interp21 * _interp8 + _interp25 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+      const auto _den2 = powr<-2>(_interp21 * _interp4 + _interp24 * powr<2>(l1));
+      const auto _den3 = powr<-2>(_interp3 * _interp4 + _interp7 * powr<2>(l1));
+      const auto _den4 = powr<-1>(_interp21 * _interp8 + _interp25 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+      const auto _den5 = powr<-1>(_interp3 * _interp8 + _interp9 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
       const auto _den6 = powr<-1>(_interp10 * _interp3 + _interp11 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
-      const auto _den7 = -powr<-1>(_interp10 * _interp21 + _interp26 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
+      const auto _den7 = powr<-1>(_interp10 * _interp21 + _interp26 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
       const auto _cse1 = powr<-2>(p);
       const auto _cse2 = -_interp3;
       const auto _cse3 = _cse2 + _interp6;
@@ -73,7 +76,7 @@ namespace DiFfRG
       const auto _cse6 = _cse5 * _interp4;
       const auto _cse7 = _interp2 * _interp3;
       const auto _cse8 = _cse6 + _cse7;
-      return fma(-0.005050505050505051, _cse1 * _cse8 * _den2 * _den4 * _den6 * _interp1 * _interp12 * _interp13 * _interp14, fma(-0.005050505050505051, _cse1 * _cse8 * _den2 * _den6 * _interp13 * _interp15 * _interp16, fma(-0.0101010101010101, _cse1 * _den3 * _den5 * _den7 * _interp17 * _interp18 * _interp19 * _interp20 * (_interp2 * _interp21 + (_interp22 + 50. * (-_interp21 + _interp23)) * _interp4), 0.)));
+      return fma(-0.005050505050505051, _cse1 * _cse8 * _den3 * _den5 * _den6 * _interp1 * _interp12 * _interp13 * _interp14, fma(-0.005050505050505051, _cse1 * _cse8 * _den3 * _den6 * _interp13 * _interp15 * _interp16, fma(-0.0101010101010101, _cse1 * _den2 * _den4 * _den7 * _interp17 * _interp18 * _interp19 * _interp20 * (_interp2 * _interp21 + (_interp22 + 50. * (-_interp21 + _interp23)) * _interp4), 0.)));
     }
     #elif NT_ZA3_NUM_VERDICT == 1   // RePart: real value via complex trace(s), re/im split
     // clang-format off
@@ -86,13 +89,16 @@ namespace DiFfRG
       const double cosl1p1 = cos1;
       const double cosl1p2 = 0.5 * (-cos1 + sqrt(3. - 3. * powr<2>(cos1)) * cos2);
       const double cosl1p3 = 0.5 * (-cos1 - sqrt(3. - 3. * powr<2>(cos1)) * cos2);
+      [[maybe_unused]] const auto ntglk0 = RF(powr<2>(k), powr<2>(l1));
+      [[maybe_unused]] const auto ntglk1 = RF(powr<2>(k), powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p));
+      [[maybe_unused]] const auto ntglk2 = RF(powr<2>(k), powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p));
       double fenv[(DiFfRG::za3_num::nenv) > 0 ? (DiFfRG::za3_num::nenv) : 1];
-      const double dr_0 = Mq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
-      const double dr_1 = -sqrt(powr<-1>(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p))) * RF(powr<2>(k), powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)) * Zq(k) - Zq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
-      const double dr_2 = Mq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-      const double dr_3 = -sqrt(powr<-1>(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))) * RF(powr<2>(k), powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)) * Zq(k) - Zq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-      const double dr_4 = Mq(l1);
-      const double dr_5 = -powr<-1>(l1) * RF(powr<2>(k), powr<2>(l1)) * Zq(k) - Zq(l1);
+      const double dr_0 = Mq(l1);
+      const double dr_1 = -powr<-1>(l1) * ntglk0 * Zq(k) - Zq(l1);
+      const double dr_2 = Mq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
+      const double dr_3 = -ntglk1 * powr<-1>(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p))) * Zq(k) - Zq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
+      const double dr_4 = Mq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+      const double dr_5 = -ntglk2 * powr<-1>(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))) * Zq(k) - Zq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
       DiFfRG::za3_num::fill(fenv, l1, cos1, cos2, p, dr_0, dr_1, dr_2, dr_3, dr_4, dr_5);
       const auto _interp1 = ntRe(DiFfRG::za3_num::tr0(fenv));
       const auto _interp2 = RBdot(powr<2>(k), powr<2>(l1));
@@ -126,27 +132,24 @@ namespace DiFfRG
       const auto _interp30 = ZAqbq1(sqrt(0.6666666666666666 * powr<2>(l1) - 0.6666666666666666 * (2. * cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
       const auto _interp31 = RFdot(powr<2>(k), powr<2>(l1));
       const auto _interp32 = Zq(k);
-      const auto _interp33 = RF(powr<2>(k), powr<2>(l1));
-      const auto _interp34 = dtZq(k);
-      const auto _interp35 = Zq(1.02 * k);
-      const auto _interp36 = Mq(l1);
-      const auto _interp37 = Zq(l1);
-      const auto _interp38 = Mq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-      const auto _interp39 = RF(powr<2>(k), powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p));
-      const auto _interp40 = Zq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-      const auto _interp41 = Mq(sqrt(powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
-      const auto _interp42 = RF(powr<2>(k), powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p));
-      const auto _interp43 = Zq(sqrt(powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
+      const auto _interp33 = dtZq(k);
+      const auto _interp34 = Zq(1.02 * k);
+      const auto _interp35 = Mq(l1);
+      const auto _interp36 = Zq(l1);
+      const auto _interp37 = Mq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+      const auto _interp38 = Zq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+      const auto _interp39 = Mq(sqrt(powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
+      const auto _interp40 = Zq(sqrt(powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
       const auto _den1 = powr<-1>(1. + powr<6>(k));
-      const auto _den2 = powr<-2>(_interp3 * _interp4 + _interp7 * powr<2>(l1));
-      const auto _den3 = powr<-2>(_interp21 * _interp4 + _interp24 * powr<2>(l1));
-      const auto _den4 = powr<-1>(_interp3 * _interp8 + _interp9 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-      const auto _den5 = -powr<-1>(_interp21 * _interp8 + _interp25 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-      const auto _den6 = powr<-2>(powr<2>(_interp36) + powr<2>(_interp32 * _interp33 + _interp37 * l1));
+      const auto _den2 = powr<-2>(_interp21 * _interp4 + _interp24 * powr<2>(l1));
+      const auto _den3 = powr<-2>(_interp3 * _interp4 + _interp7 * powr<2>(l1));
+      const auto _den4 = powr<-1>(_interp21 * _interp8 + _interp25 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+      const auto _den5 = powr<-1>(_interp3 * _interp8 + _interp9 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+      const auto _den6 = powr<-2>(powr<2>(_interp35) + powr<2>(_interp36 * l1 + _interp32 * ntglk0));
       const auto _den7 = powr<-1>(_interp10 * _interp3 + _interp11 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
-      const auto _den8 = -powr<-1>(_interp10 * _interp21 + _interp26 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
-      const auto _den9 = powr<-1>(powr<2>(_interp38) + powr<2>(_interp32 * _interp39 + _interp40 * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))));
-      const auto _den10 = powr<-1>(powr<2>(_interp41) + powr<2>(_interp43) * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)) + _interp32 * _interp42 * (_interp32 * _interp42 + 2. * _interp43 * sqrt(powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p))));
+      const auto _den8 = powr<-1>(_interp10 * _interp21 + _interp26 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
+      const auto _den9 = powr<-1>(powr<2>(_interp37) + powr<2>(_interp32 * ntglk2 + _interp38 * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))));
+      const auto _den10 = powr<-1>(powr<2>(_interp39) + powr<2>(_interp32) * powr<2>(ntglk1) + 2. * _interp32 * _interp40 * ntglk1 * sqrt(powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)) + powr<2>(_interp40) * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
       const auto _cse1 = powr<-1>(l1);
       const auto _cse2 = powr<-2>(p);
       const auto _cse3 = -_interp3;
@@ -156,7 +159,7 @@ namespace DiFfRG
       const auto _cse7 = _cse6 * _interp4;
       const auto _cse8 = _interp2 * _interp3;
       const auto _cse9 = _cse7 + _cse8;
-      return fma(-0.005050505050505051, _cse2 * _cse9 * _den2 * _den4 * _den7 * _interp1 * _interp12 * _interp13 * _interp14, fma(-0.005050505050505051, _cse2 * _cse9 * _den2 * _den7 * _interp13 * _interp15 * _interp16, fma(0.0202020202020202, _cse2 * _den10 * _den6 * _den9 * _interp27 * _interp28 * _interp29 * _interp30 * (-_cse1 * _interp31 * _interp32 - _cse1 * _interp33 * (_interp34 + 50. * (-_interp32 + _interp35))), fma(-0.0101010101010101, _cse2 * _den3 * _den5 * _den8 * _interp17 * _interp18 * _interp19 * _interp20 * (_interp2 * _interp21 + (_interp22 + 50. * (-_interp21 + _interp23)) * _interp4), 0.))));
+      return fma(-0.005050505050505051, _cse2 * _cse9 * _den3 * _den5 * _den7 * _interp1 * _interp12 * _interp13 * _interp14, fma(-0.005050505050505051, _cse2 * _cse9 * _den3 * _den7 * _interp13 * _interp15 * _interp16, fma(-0.0101010101010101, _cse2 * _den2 * _den4 * _den8 * _interp17 * _interp18 * _interp19 * _interp20 * (_interp2 * _interp21 + (_interp22 + 50. * (-_interp21 + _interp23)) * _interp4), fma(0.0202020202020202, _cse2 * _den10 * _den6 * _den9 * _interp27 * _interp28 * _interp29 * _interp30 * (-_cse1 * _interp31 * _interp32 - _cse1 * (_interp33 + 50. * (-_interp32 + _interp34)) * ntglk0), 0.))));
     }
     #else                              // the imaginary part survives: genuinely complex
     // clang-format off
@@ -169,13 +172,16 @@ namespace DiFfRG
       const double cosl1p1 = cos1;
       const double cosl1p2 = 0.5 * (-cos1 + sqrt(3. - 3. * powr<2>(cos1)) * cos2);
       const double cosl1p3 = 0.5 * (-cos1 - sqrt(3. - 3. * powr<2>(cos1)) * cos2);
+      [[maybe_unused]] const auto ntglk0 = RF(powr<2>(k), powr<2>(l1));
+      [[maybe_unused]] const auto ntglk1 = RF(powr<2>(k), powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p));
+      [[maybe_unused]] const auto ntglk2 = RF(powr<2>(k), powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p));
       double fenv[(DiFfRG::za3_num::nenv) > 0 ? (DiFfRG::za3_num::nenv) : 1];
-      const double dr_0 = Mq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
-      const double dr_1 = -sqrt(powr<-1>(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p))) * RF(powr<2>(k), powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)) * Zq(k) - Zq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
-      const double dr_2 = Mq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-      const double dr_3 = -sqrt(powr<-1>(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))) * RF(powr<2>(k), powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)) * Zq(k) - Zq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-      const double dr_4 = Mq(l1);
-      const double dr_5 = -powr<-1>(l1) * RF(powr<2>(k), powr<2>(l1)) * Zq(k) - Zq(l1);
+      const double dr_0 = Mq(l1);
+      const double dr_1 = -powr<-1>(l1) * ntglk0 * Zq(k) - Zq(l1);
+      const double dr_2 = Mq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
+      const double dr_3 = -ntglk1 * powr<-1>(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p))) * Zq(k) - Zq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
+      const double dr_4 = Mq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+      const double dr_5 = -ntglk2 * powr<-1>(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))) * Zq(k) - Zq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
       DiFfRG::za3_num::fill(fenv, l1, cos1, cos2, p, dr_0, dr_1, dr_2, dr_3, dr_4, dr_5);
       const auto _interp1 = RBdot(powr<2>(k), powr<2>(l1));
       const auto _interp2 = ZA(pow(1. + powr<6>(k),0.16666666666666666667));
@@ -205,27 +211,24 @@ namespace DiFfRG
       const auto _interp26 = ZAqbq1(sqrt(0.6666666666666666 * powr<2>(l1) - 0.6666666666666666 * (2. * cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
       const auto _interp27 = RFdot(powr<2>(k), powr<2>(l1));
       const auto _interp28 = Zq(k);
-      const auto _interp29 = RF(powr<2>(k), powr<2>(l1));
-      const auto _interp30 = dtZq(k);
-      const auto _interp31 = Zq(1.02 * k);
-      const auto _interp32 = Mq(l1);
-      const auto _interp33 = Zq(l1);
-      const auto _interp34 = Mq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-      const auto _interp35 = RF(powr<2>(k), powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p));
-      const auto _interp36 = Zq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-      const auto _interp37 = Mq(sqrt(powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
-      const auto _interp38 = RF(powr<2>(k), powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p));
-      const auto _interp39 = Zq(sqrt(powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
+      const auto _interp29 = dtZq(k);
+      const auto _interp30 = Zq(1.02 * k);
+      const auto _interp31 = Mq(l1);
+      const auto _interp32 = Zq(l1);
+      const auto _interp33 = Mq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+      const auto _interp34 = Zq(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+      const auto _interp35 = Mq(sqrt(powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
+      const auto _interp36 = Zq(sqrt(powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
       const auto _den1 = powr<-1>(1. + powr<6>(k));
-      const auto _den2 = powr<-2>(_interp2 * _interp3 + _interp6 * powr<2>(l1));
-      const auto _den3 = powr<-2>(_interp18 * _interp3 + _interp21 * powr<2>(l1));
-      const auto _den4 = powr<-1>(_interp2 * _interp7 + _interp8 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-      const auto _den5 = -powr<-1>(_interp18 * _interp7 + _interp22 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-      const auto _den6 = powr<-2>(powr<2>(_interp32) + powr<2>(_interp28 * _interp29 + _interp33 * l1));
+      const auto _den2 = powr<-2>(_interp18 * _interp3 + _interp21 * powr<2>(l1));
+      const auto _den3 = powr<-2>(_interp2 * _interp3 + _interp6 * powr<2>(l1));
+      const auto _den4 = powr<-1>(_interp18 * _interp7 + _interp22 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+      const auto _den5 = powr<-1>(_interp2 * _interp7 + _interp8 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+      const auto _den6 = powr<-2>(powr<2>(_interp31) + powr<2>(_interp32 * l1 + _interp28 * ntglk0));
       const auto _den7 = powr<-1>(_interp2 * _interp9 + _interp10 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
-      const auto _den8 = -powr<-1>(_interp18 * _interp9 + _interp23 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
-      const auto _den9 = powr<-1>(powr<2>(_interp34) + powr<2>(_interp28 * _interp35 + _interp36 * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))));
-      const auto _den10 = powr<-1>(powr<2>(_interp37) + powr<2>(_interp39) * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)) + _interp28 * _interp38 * (_interp28 * _interp38 + 2. * _interp39 * sqrt(powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p))));
+      const auto _den8 = powr<-1>(_interp18 * _interp9 + _interp23 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
+      const auto _den9 = powr<-1>(powr<2>(_interp33) + powr<2>(_interp28 * ntglk2 + _interp34 * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))));
+      const auto _den10 = powr<-1>(powr<2>(_interp35) + powr<2>(_interp28) * powr<2>(ntglk1) + 2. * _interp28 * _interp36 * ntglk1 * sqrt(powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)) + powr<2>(_interp36) * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
       const auto _cse1 = powr<-1>(l1);
       const auto _cse2 = powr<-2>(p);
       const auto _cse3 = -_interp2;
@@ -235,7 +238,7 @@ namespace DiFfRG
       const auto _cse7 = _cse6 * _interp3;
       const auto _cse8 = _interp1 * _interp2;
       const auto _cse9 = _cse7 + _cse8;
-      return fma(-0.005050505050505051, _cse2 * _cse9 * _den2 * _den4 * _den7 * DiFfRG::za3_num::tr0(fenv) * _interp11 * _interp12 * _interp13, fma(-0.005050505050505051, _cse2 * _cse9 * _den2 * _den7 * DiFfRG::za3_num::tr1(fenv) * _interp12 * _interp14, fma(-0.0101010101010101, _cse2 * _den3 * _den5 * _den8 * DiFfRG::za3_num::tr2(fenv) * _interp15 * _interp16 * _interp17 * (_interp1 * _interp18 + (_interp19 + 50. * (-_interp18 + _interp20)) * _interp3), fma(complex<double>(0.,-0.0202020202020202), _cse2 * _den10 * _den6 * _den9 * DiFfRG::za3_num::tr3(fenv) * _interp24 * _interp25 * _interp26 * (-_cse1 * _interp27 * _interp28 - _cse1 * _interp29 * (_interp30 + 50. * (-_interp28 + _interp31))), 0.))));
+      return fma(-0.005050505050505051, _cse2 * _cse9 * _den3 * _den5 * _den7 * DiFfRG::za3_num::tr0(fenv) * _interp11 * _interp12 * _interp13, fma(-0.005050505050505051, _cse2 * _cse9 * _den3 * _den7 * DiFfRG::za3_num::tr1(fenv) * _interp12 * _interp14, fma(-0.0101010101010101, _cse2 * _den2 * _den4 * _den8 * DiFfRG::za3_num::tr2(fenv) * _interp15 * _interp16 * _interp17 * (_interp1 * _interp18 + (_interp19 + 50. * (-_interp18 + _interp20)) * _interp3), fma(complex<double>(0.,-0.0202020202020202), _cse2 * _den10 * _den6 * _den9 * DiFfRG::za3_num::tr3(fenv) * _interp24 * _interp25 * _interp26 * (-_cse1 * _interp27 * _interp28 - _cse1 * (_interp29 + 50. * (-_interp28 + _interp30)) * ntglk0), 0.))));
     }
     #endif
 

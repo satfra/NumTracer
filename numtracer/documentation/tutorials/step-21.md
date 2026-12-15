@@ -106,7 +106,7 @@ The generator emits **three** candidate kernel bodies:
 
 It then emits a small **probe** program, runs it against the just-generated traces at random points
 (4000 by default, tolerance $10^{-9}$), decides which body is valid, and writes the verdict to
-`numtrace_verdict.hh`. The kernel selects with `#if <NS>_VERDICT`.
+`numtrace_verdict_<ns>.hh`, one file per flow. The kernel selects with `#if <NS>_VERDICT`.
 
 So the decision is made **by measurement on the actual generated traces**, not by a symbolic
 argument that could be wrong. `"RealProbe" -> True` is the default and should stay on.
@@ -145,7 +145,7 @@ has not simply been switched on.
    `"Decorator" -> "static __host__ __device__ inline"`. Diff the two headers: the decorator changes
    and nothing else does. That is the whole claim of this page, verifiable in one `diff`.
 
-2. **Read the verdict header.** Generate a complex flow and inspect `numtrace_verdict.hh` and the
+2. **Read the verdict header.** Generate a complex flow and inspect `numtrace_verdict_<ns>.hh` and the
    `#if` in `kernel.hh`. Then set `"RealProbe" -> False` and see what is emitted instead.
 
 3. **Reproduce the clock-ramp artefact.** Time variant A then variant B on an idle GPU; then B then

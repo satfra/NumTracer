@@ -22,19 +22,7 @@ static inline void fill(double *f, [[maybe_unused]] double l1, [[maybe_unused]] 
   f[1] = cos1;
   f[2] = p;
 }
-static inline double tr0([[maybe_unused]] const double *f) {
-  const double s0 = f[2];
-  const double s1 = f[0];
-  const double s2 = f[1];
-  [[maybe_unused]] const double s4 = -1;
-  const double s6 = NT_FMAD(s0, s2, -s1);
-  const double s7 = s1*s1;
-  const double s8 = s1*s7;
-  const double s9 = s6*s8;
-  const double s11 = s9*(4);
-  return s11;
-}
-static inline double tr1([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr0([[maybe_unused]] const double *f) {
   const double s0 = f[2];
   const double s1 = f[0];
   const double s2 = f[1];
@@ -44,6 +32,18 @@ static inline double tr1([[maybe_unused]] const double *f) {
   const double s8 = s1*s7;
   const double s9 = s6*s8;
   const double s11 = s9*(-4);
+  return s11;
+}
+template <int = 0> static inline double tr1([[maybe_unused]] const double *f) {
+  const double s0 = f[2];
+  const double s1 = f[0];
+  const double s2 = f[1];
+  [[maybe_unused]] const double s4 = -1;
+  const double s6 = NT_FMAD(s0, s2, -s1);
+  const double s7 = s1*s1;
+  const double s8 = s1*s7;
+  const double s9 = s6*s8;
+  const double s11 = s9*(4);
   return s11;
 }
 }} // namespace DiFfRG::gluon_condensate_cartan

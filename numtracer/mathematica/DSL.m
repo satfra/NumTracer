@@ -186,19 +186,22 @@ allSpinorLabels[e_] := DeleteDuplicates @ Flatten @ Cases[e, h_?tensorQ :> spino
 (* A SUM vertex (tensorQ[Plus] is False) passes through untouched, so a repeated index INSIDE a
    summand is never split. No flow produces one, and labelCensus's Plus branch would flag it; fixing
    it here would need every summand's free-index set kept aligned, which this local rewrite cannot see. *)
+(* The identity that joins label l of head f to another label, of the sector of the label: ntDeltaDirac
+   for a spinor label, the group delta of the head's own rank N for a colour label (the adjoint one for
+   the adjoint label of a generator), the metric for a Lorentz label of any head. *)
+labelIdentity[f_, l_] := Which[
+  MemberQ[spinorLabelsHead[f], l],          ntDeltaDirac,
+  MatchQ[f, ntSUNT[_, l, __]] || adjointSUNQ[f], With[{n = sunRankOf[f]}, ntSUNDeltaAdj[n, ##] &],
+  fundamentalSUNQ[f],                        With[{n = sunRankOf[f]}, ntSUNDeltaFund[n, ##] &],
+  True,                                      ntMetric];
+
 splitSelfTraces[factors_List] := Module[{res = {}, conns = {}},
   Function[f, If[! tensorQ[f], AppendTo[res, f],
-    (* The connecting identity reuses the SAME group rank N as the head it closes: an
-       adjoint group self-trace closes with ntSUNDeltaAdj[N,..], a fundamental one with
-       ntSUNDeltaFund[N,..], a Lorentz label with the metric, a spinor label with ntDeltaDirac. *)
-    Module[{dups, relabeled = f, conn = Which[
-        adjointSUNQ[f],     With[{n = sunRankOf[f]}, ntSUNDeltaAdj[n, ##] &],
-        fundamentalSUNQ[f], With[{n = sunRankOf[f]}, ntSUNDeltaFund[n, ##] &],
-        True,               ntMetric]},                          (* Lorentz labels of any head *)
+    Module[{dups, relabeled = f},
       dups = Cases[Tally[labelsOf[f]], {l_, c_} /; c >= 2 :> l];
-      Do[With[{fresh = Unique["st"]},
+      Do[With[{fresh = ntFreshLabel["st"]},
            relabeled = ReplacePart[relabeled, Last[Position[relabeled, l, {1}]] -> fresh];  (* relabel 2nd occurrence *)
-           AppendTo[conns, If[MemberQ[spinorLabelsHead[f], l], ntDeltaDirac, conn][l, fresh]]], {l, dups}];
+           AppendTo[conns, labelIdentity[f, l][l, fresh]]], {l, dups}];
       AppendTo[res, relabeled]]]] /@ factors;
   Join[res, conns]
 ];
@@ -227,6 +230,49 @@ freeIdx[e_] := Which[
 (* All index labels anywhere under a (sub)expression (free + internally summed) — the
    set that needs an axis id. *)
 allLabels[e_] := DeleteDuplicates @ Flatten @ Cases[e, h_?tensorQ :> labelsOf[h], {0, Infinity}];
+
+(* ---- canonical label names ----------------------------------------------------
+   FunKit and TensorBases name dummy indices from the session-wide Unique counter (v60, mui$250).
+   Orderless Times/Plus sort them as strings ("v180" < "v2"), so the counter's offset changes the
+   emitted floating-point summation order. The labels of tensor heads and flavour deltas are renamed
+   to lbl$k, ordered
+     1. by structural signature: the sorted occurrences of the label, each the head with all labels
+        hidden plus the label's position in it, so different index types never compare by name;
+     2. on ties, by (name stem, numeric suffix, context), monotonic in the counter within one stem.
+        Only here are names read: a type name ending in a digit (c3 -> c3123) runs into the counter.
+   Free labels (external indices; a flavour delta counts as a tensor) keep their names. Symbols in
+   $ntLabelContext come from an earlier pass and are always renamed, so no new name collides. *)
+$ntLabelContext = "NumTracer`Label`";
+canonicalizeLabels[e_] := Module[{heads, headLabels, free, labs, hide, sig, nameKey},
+  heads = Tally @ Cases[e, h_ /; Head[h] === flavDelta || tensorQ[h], {0, Infinity}];
+  headLabels = Function[h, Select[If[Head[h] === flavDelta, List @@ h, labelsOf[h]], Head[#] === Symbol &]];
+  free = freeIdx[e /. flavDelta[a_, b_] :> ntSUNDeltaFund[0, a, b]];
+  labs = Union[
+    Complement[Union @@ (headLabels /@ heads[[All, 1]]), free],
+    Cases[e, s_Symbol /; Context[s] === $ntLabelContext, {0, Infinity}]];
+  hide = Dispatch[Thread[Union[labs, Select[free, Head[#] === Symbol &]] -> ntHiddenLabel]];
+  (* label -> sorted {hidden head, position, multiplicity} over the distinct heads it occurs in *)
+  sig = GroupBy[
+    Join @@ Function[{h, n}, With[{hp = h /. hide},
+      Join @@ (Function[l, {l, {hp, #, n}} & /@ Position[h, l]] /@ DeleteDuplicates[headLabels[h]])]] @@@ heads,
+    First -> Last, Sort];
+  nameKey = Function[s, With[{name = SymbolName[s]},
+    With[{stem = StringDelete[name, DigitCharacter .. ~~ EndOfString]},
+      {stem, If[stem === name, -1, FromDigits[StringDrop[name, StringLength[stem]]]], Context[s]}]]];
+  e /. Dispatch @ MapIndexed[#1 -> ntLabelSymbol["lbl", First[#2]] &,
+    SortBy[labs, {Lookup[sig, #, {}], nameKey[#]} &]]];
+
+(* A label symbol stem$000k. The zero padding makes string order agree with k, so labels drawn from
+   a counter sort in creation order whatever the counter's offset. *)
+NumTrace::manylabels = "More than 999999 labels in one expression: label names hold six digits.";
+ntLabelSymbol[stem_String, k_Integer] := (
+  If[k >= 10^6, Message[NumTrace::manylabels]; Abort[]];
+  Symbol[$ntLabelContext <> stem <> "$" <> IntegerString[k, 10, 6]]);
+
+(* A fresh dummy label for the rewrites that introduce one (self-traces, fixed components, pins,
+   slash shorthands). NumTrace and FromFunKit restart the count. *)
+$ntFreshLabels = 0;
+ntFreshLabel[stem_String] := ntLabelSymbol[stem, ++$ntFreshLabels];
 
 (* ---- connected components over shared free indices -------------------------- *)
 
@@ -377,7 +423,9 @@ dressedNumDecomposeRaw[p_Plus] := Module[
       numerator non-collectible. A tensor-free factor (a composite dressing such as
       -(Zq[q] + Zq[k] RF/|q|)) stays whole: expanding it too would turn each of its atoms into its
       own dressing slot and multiply the distinct sub-terms (4.75x on za4_147). *)
-   {rows = dressedNumTerm /@ (List @@ Expand[p, $ntTensorPat]), din, dout, others, common, scalFacs, commonScal, opts},
+   {e = Expand[p, $ntTensorPat], rows, din, dout, others, common, scalFacs, commonScal, opts},
+  If[Head[e] =!= Plus, Return[$Failed]];   (* vanishes identically or is one monomial: nothing to collect *)
+  rows = dressedNumTerm /@ (List @@ e);
   If[MemberQ[rows, $Failed], Return[$Failed]];
   {din, dout} = rows[[1, {1, 2}]];
   If[! AllTrue[rows, #[[1]] === din && #[[2]] === dout &], Return[$Failed]]; (* all terms din→dout *)
@@ -423,7 +471,11 @@ openLorentzOf[t_] := Complement[freeIdx[t], allSpinorLabels[t], colourLabelsOf[t
    same 2 open spinor indices and the same NON-EMPTY set of open Lorentz legs (so the surrounding net
    contracts a fixed leg set for every structure choice). Expand first so a term carrying an inner Dirac
    Plus (e.g. a σ commutator written out) splits into monomials. *)
-diracSlotSumQ[p_Plus] := Module[{terms = List @@ Expand[p, $ntTensorPat], opens, lors},
+diracSlotSumQ[p_Plus] := Module[{e = Expand[p, $ntTensorPat], terms, opens, lors},
+  (* the expansion must still be a sum: a factor that vanishes identically (or collapses to one monomial) is no slot,
+     and `List @@` of it is 0 (or the monomial's factors), on which every test below passes vacuously *)
+  If[Head[e] =!= Plus, Return[False]];
+  terms = List @@ e;
   opens = openSpinorOf /@ terms;
   lors  = Sort /@ (openLorentzOf /@ terms);
   AllTrue[terms, ! FreeQ[#, _ntGamma | _ntGamma5 | _ntSigma | _ntDeltaDirac] &] &&
@@ -500,16 +552,43 @@ expandBridges[e_Times] := Module[{factors = List @@ e, bridge},
   If[MissingQ[bridge],
     Times @@ (expandBridges /@ factors),
     expandBridges[Plus @@ (Times @@ Append[DeleteCases[factors, bridge, {1}, 1], #] & /@ (List @@ bridge))]]];
-(* Times auto-collects two byte-identical bridging sums into Power[sum, 2], which the p_Plus selector
-   above never picks, so it would pass through UN-DISTRIBUTED (or be read by compileLorentz as a
-   closed self-contraction). Two vertices sharing every label are malformed anyway, and Times would
-   re-collapse a naive expansion. No known flow produces this; fail loudly. *)
+(* A bridging sum raised to a power that splitSquaredSums left: the p_Plus selector above never picks
+   it, so it would pass through UN-DISTRIBUTED, and its labels sit on more than two tensors. *)
 NumTrace::bridgepow = "expandBridges: a colour<->Lorentz-bridging sum appears raised to the power \
-`1`, i.e. as `1` byte-identical factors sharing every index label. Such a sum cannot be distributed \
-(and identical labels on two distinct vertices are themselves malformed). Offending base:\n`2`";
+`1`, as `1` factors sharing every index label, and is not a square contracted only with itself \
+(see splitSquaredSums). A label on more than two tensors is malformed. Offending base:\n`2`";
 expandBridges[e : Power[b_Plus, n_Integer]] /; n >= 2 && distributeQ[b] :=
   (Message[NumTrace::bridgepow, n, Short[b, 6]]; Abort[]);
 expandBridges[e_] := e;
+
+(* ---- squared sums ----------------------------------------------------------------
+   Times collects two identical factors into a Power. For a tensor sum b whose labels no other factor of
+   the product names, b^2 is b contracted with itself, label by label: e.g. a projector that is the vertex
+   tensor it projects on, in a diagram where that vertex carries all the legs the tensor has. The square
+   becomes b b' times the identities joining each free label of b to its copy, b' being b with every label
+   renamed (as splitSelfTraces closes a repeated label). Anything else (a higher power, or a square whose
+   labels another factor names) puts a label on more than two tensors and is left for the checks
+   downstream to reject. Flavour deltas (FromFunKit, before contractFlavour) count as tensors. *)
+squareLabelsForm[e_] := e /. flavDelta[x_, y_] :> ntSUNDeltaFund[0, x, y];
+squaredSumQ[f_] := MatchQ[f, Power[_Plus, 2]] && ! FreeQ[f, $ntTensorPat | _flavDelta];
+squareAsContraction[b_] := Module[{plain = squareLabelsForm[b], term, copy, joins},
+  term = SelectFirst[List @@ plain, ! FreeQ[#, $ntTensorPat] &];
+  copy = AssociationMap[ntFreshLabel["sq"] &, allLabels[plain]];
+  joins = Map[
+    Function[l, With[{h = FirstCase[term, x_?tensorQ /; MemberQ[labelsOf[x], l], None, {0, Infinity}]},
+      If[MatchQ[h, ntSUNDeltaFund[0, __]], flavDelta, labelIdentity[h, l]][l, copy[l]]]],
+    freeIdx[term]];
+  b * (b /. Normal[copy]) * Times @@ joins];
+splitSquaredSums[e_] := If[FreeQ[e, Power[_Plus, 2]], e, splitSquaredSumsIn[e]];
+splitSquaredSumsIn[e_Plus] := splitSquaredSums /@ e;
+splitSquaredSumsIn[e_Times] := Module[{factors = Replace[List @@ e,
+    {Power[b_Plus, n_] :> Power[splitSquaredSums[b], n], f_ :> splitSquaredSums[f]}, {1}]},
+  Times @@ MapIndexed[
+    If[squaredSumQ[#1] && ! IntersectingQ[allLabels[squareLabelsForm[First[#1]]], allLabels[squareLabelsForm[Delete[factors, #2]]]],
+      squareAsContraction[First[#1]], #1] &,
+    factors]];
+splitSquaredSumsIn[e_?squaredSumQ] := squareAsContraction[First[e]];
+splitSquaredSumsIn[e_] := e;
 
 (* ---- fixed Lorentz components (the finite-T γ0/γi split) ---------------------
 
@@ -530,10 +609,10 @@ expandBridges[e_] := e;
    machinery and tensorQ/labelsOf/freeIdx/labelCensus stay untouched. (ntVec[q, i_Integer] is NOT
    rewritten: it is already the scalar component q_i, resolved by the frame in the coefficient.) *)
 
-(* Each rewritten γ needs its OWN dummy — Unique[] inside the RHS fires once per match. *)
+(* Each rewritten γ needs its OWN dummy — ntFreshLabel inside the RHS fires once per match. *)
 expandFixedComponents[e_] := e //. {
   ntGamma[i_Integer, d1_, d2_] :>
-    With[{mu = Unique["fixc$"]}, ntGamma[mu, d1, d2] ntVec[ntUnitVec[i], mu]],
+    With[{mu = ntFreshLabel["fixc"]}, ntGamma[mu, d1, d2] ntVec[ntUnitVec[i], mu]],
   ntMetric[i_Integer, j_Integer] :> If[i === j, 1, 0],
   ntMetric[i_Integer, nu_] :> ntVec[ntUnitVec[i], nu],
   ntMetric[nu_, i_Integer] :> ntVec[ntUnitVec[i], nu],
@@ -542,7 +621,7 @@ expandFixedComponents[e_] := e //. {
   ntSigma[legA_, {"free", i_Integer}, d1_, d2_] :>
     ntSigma[legA, {"slash", {{1, ntUnitVec[i]}}}, d1, d2],
   ntEpsilon[a___, i_Integer, b___] :>
-    With[{mu = Unique["fixc$"]}, ntEpsilon[a, mu, b] ntVec[ntUnitVec[i], mu]]};
+    With[{mu = ntFreshLabel["fixc"]}, ntEpsilon[a, mu, b] ntVec[ntUnitVec[i], mu]]};
 
 (* The unit vectors a rewritten network needs, as frame entries. Component i (0-based, 0 = the
    temporal/Matsubara direction) is UnitVector[4, i+1]. *)
@@ -834,7 +913,8 @@ canonicalizeScalarAtoms[net_] := Module[{atoms, height, hs, repl = <||>, cands =
   height[a_] := height[a] = 1 + Max[0, height /@ DeleteDuplicates@Cases[a, x : ntAtomPat /; scalarQ[x], {1, Infinity}]];
   hs = AssociationMap[height, atoms];
   Do[With[{level = Select[atoms, hs[#] == h &]},
-      info = AssociationMap[ntAtomInfo[# /. Normal[repl]] &, level];
+      (* the lower levels' rewrites as one Dispatch table: a rule list would cost (#atoms) x (#rules) *)
+      info = With[{rr = Dispatch[Normal[repl]]}, AssociationMap[ntAtomInfo[# /. rr] &, level]];
       Scan[(cands[#[[1]]] = Join[Lookup[cands, Key[#[[1]]], {}], #[[2]]]) &, Values[info]];
       (* a class's spelling is fixed at the first level it appears on *)
       Scan[If[! KeyExistsQ[spell, #], spell[#] = First@SortBy[DeleteDuplicates[cands[#]], {LeafCount, Identity}]] &,
@@ -876,7 +956,7 @@ NumTrace::dresscollect = "NumTrace runs with \"DressingCollection\" -> `1`, but 
 call used `2`. FromFunKit already kept (or distributed) the dressed Dirac numerators according to its \
 own setting; pass the same value to both.";
 
-NumTrace[net_, OptionsPattern[]] := Block[{$ntProfOn = TrueQ[$NumTracerVerbose], $ntProf = <||>, $ntPlusMemo = <||>, $ntCanonMemo = <||>}, Module[
+NumTrace[net_, OptionsPattern[]] := Block[{$ntProfOn = TrueQ[$NumTracerVerbose], $ntProf = <||>, $ntPlusMemo = <||>, $ntCanonMemo = <||>, $ntFreshLabels = 0}, Module[
   {frame, args, dress, badRanks, net2, diagrams, allMom, invMom, invSMom, env, nenv, diags, ntT0},
   (* whole-NumTrace wall clock, so a gap between the total and the [prof] parts is visible *)
   ntT0   = AbsoluteTime[];
@@ -902,12 +982,15 @@ NumTrace[net_, OptionsPattern[]] := Block[{$ntProfOn = TrueQ[$NumTracerVerbose],
   If[! IntegerQ[Global`Nf] && ! FreeQ[net, Global`Nf],
     Message[NumTrace::nfsym]; Abort[]];
 
-  (* Fixed Lorentz components (γ^0 & co) are rewritten FIRST, so no integer Lorentz slot reaches the
+  (* Labels get their canonical names before anything orders them (see canonicalizeLabels). Fixed
+     Lorentz components (γ^0 & co) are rewritten next, so no integer Lorentz slot reaches the
      label machinery (see expandFixedComponents); the unit vectors join the frame as momenta. *)
   net2 = ntProfTimed["canonicalizeMomentumSigns", canonicalizeMomentumSigns @
            ntProfTimed["expandFundEps", expandFundEps @
              ntProfTimed["expandSpatialVecs", expandSpatialVecs @
-               ntProfTimed["expandFixedComponents", expandFixedComponents[net]]]]];
+               ntProfTimed["splitSquaredSums", splitSquaredSums @
+                 ntProfTimed["expandFixedComponents", expandFixedComponents @
+                   ntProfTimed["canonicalizeLabels", canonicalizeLabels[net]]]]]]];
   With[{bad = DeleteDuplicates @ Cases[net2, ntUnitVec[i_] :> i, {0, Infinity}]},
     If[! AllTrue[bad, IntegerQ[#] && 0 <= # <= 3 &],
       Message[NumTrace::fixcomp, Select[bad, ! (IntegerQ[#] && 0 <= # <= 3) &]]; Abort[]]];

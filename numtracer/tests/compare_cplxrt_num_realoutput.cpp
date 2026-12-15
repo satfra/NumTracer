@@ -13,7 +13,7 @@
 //
 // The expected #warning is suppressed for this TU only (see CMakeLists.txt): it is the whole point of
 // the file, and a warning fired on purpose should not look like a defect in the build log.
-#include "numtrace_verdict.hh"
+#include "numtrace_verdict_cplxrtro_num.hh"
 #undef NT_CPLXRTRO_NUM_VERDICT
 #define NT_CPLXRTRO_NUM_VERDICT 0
 

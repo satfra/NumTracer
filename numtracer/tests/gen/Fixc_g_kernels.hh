@@ -20,15 +20,15 @@ static inline void fill(double *f, [[maybe_unused]] double p0, [[maybe_unused]] 
   f[0] = l0;
   f[1] = p0;
 }
-static inline double tr0([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr0([[maybe_unused]] const double *f) {
   return (1);
 }
-static inline double tr1([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr1([[maybe_unused]] const double *f) {
   const double s0 = f[0];
   const double s2 = s0*(4);
   return s2;
 }
-static inline double tr2([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr2([[maybe_unused]] const double *f) {
   const double s0 = f[1];
   return s0;
 }

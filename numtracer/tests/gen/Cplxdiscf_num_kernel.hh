@@ -3,7 +3,7 @@
 #include "numtracer/codegen/runtime.hpp"
 #include "numtracer/sun/sun_data.hpp"
 #include "Cplxdiscf_num_kernels.hh"
-#include "numtrace_verdict.hh"
+#include "numtrace_verdict_cplxdiscf_num.hh"
 
 namespace numtracer_kernels
 {

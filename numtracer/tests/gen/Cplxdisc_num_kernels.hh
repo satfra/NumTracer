@@ -29,7 +29,7 @@ static inline void fill(double *f, [[maybe_unused]] double l1, [[maybe_unused]] 
   f[2] = p;
   f[3] = sqrt(1. - powr<2>(cos1)) * cos2;
 }
-static inline nt_complex_t tr0([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr0([[maybe_unused]] const double *f) {
   const double s0 = f[2];
   const double s1 = f[1];
   const double s2 = f[0];
@@ -38,17 +38,17 @@ static inline nt_complex_t tr0([[maybe_unused]] const double *f) {
   const double s6 = s4*(24);
   return nt_complex_t{0.0, s6};
 }
-static inline nt_complex_t tr1([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr1([[maybe_unused]] const double *f) {
   return nt_complex_t{0.0, (6)};
 }
-static inline nt_complex_t tr2(const double *f) { return tr1(f); }
-static inline double tr3([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr2(const double *f) { return tr1(f); }
+template <int = 0> static inline double tr3([[maybe_unused]] const double *f) {
   const double s0 = f[2];
   const double s1 = s0*s0;
   const double s3 = s1*(-2);
   return s3;
 }
-static inline double tr4([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr4([[maybe_unused]] const double *f) {
   const double s0 = f[2];
   const double s1 = f[1];
   const double s2 = s0*s1;
@@ -57,9 +57,9 @@ static inline double tr4([[maybe_unused]] const double *f) {
   const double s6 = s4*(4);
   return s6;
 }
-static inline double tr5(const double *f) { return tr4(f); }
-static inline double tr6(const double *f) { return tr3(f); }
-static inline double tr7([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr5(const double *f) { return tr4(f); }
+template <int = 0> static inline double tr6(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr7([[maybe_unused]] const double *f) {
   const double s0 = f[1];
   const double s1 = f[3];
   const double s4 = NT_FMAD(s1, (0.86602540378443726), s0);

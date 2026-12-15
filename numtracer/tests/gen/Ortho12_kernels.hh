@@ -10,506 +10,1593 @@
 #define NT_FMAD(a, b, c) fma(a, b, c)
 #endif
 #endif
+#ifndef NUMTRACER_NT_ZERO_T
+#define NUMTRACER_NT_ZERO_T
+#include <type_traits>
+// nt_zero_t: the value of a trace that is identically zero. Arithmetic with it folds at compile time
+// (x * 0 -> 0, x + 0 -> x, fma(a, 0, c) -> c), so the term it multiplies is dropped together with every
+// dressing lookup only that term reads; where a number is required it converts to 0.
+#if defined(__CUDACC__) || defined(__HIPCC__)
+#define NUMTRACER_ZERO_FN __host__ __device__ constexpr
+#else
+#define NUMTRACER_ZERO_FN constexpr
+#endif
+namespace numtracer::zero_trace
+{
+  struct nt_zero_t {
+    NUMTRACER_ZERO_FN operator double() const { return 0.; }
+    NUMTRACER_ZERO_FN nt_zero_t real() const { return {}; }
+    NUMTRACER_ZERO_FN nt_zero_t imag() const { return {}; }
+  };
+  NUMTRACER_ZERO_FN nt_zero_t operator+(nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator-(nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator+(nt_zero_t, nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator-(nt_zero_t, nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator*(nt_zero_t, nt_zero_t) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN T operator+(const T &a, nt_zero_t) { return a; }
+  template <class T> NUMTRACER_ZERO_FN T operator+(nt_zero_t, const T &a) { return a; }
+  template <class T> NUMTRACER_ZERO_FN T operator-(const T &a, nt_zero_t) { return a; }
+  template <class T> NUMTRACER_ZERO_FN auto operator-(nt_zero_t, const T &a) { return -a; }
+  template <class T> NUMTRACER_ZERO_FN nt_zero_t operator*(const T &, nt_zero_t) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN nt_zero_t operator*(nt_zero_t, const T &) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN nt_zero_t operator/(nt_zero_t, const T &) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN T &operator+=(T &a, nt_zero_t) { return a; }
+  template <class T> NUMTRACER_ZERO_FN T &operator-=(T &a, nt_zero_t) { return a; }
+  template <class A, class C> NUMTRACER_ZERO_FN C fma(const A &, nt_zero_t, const C &c) { return c; }
+  template <class B, class C> NUMTRACER_ZERO_FN C fma(nt_zero_t, const B &, const C &c) { return c; }
+  template <class C> NUMTRACER_ZERO_FN C fma(nt_zero_t, nt_zero_t, const C &c) { return c; }
+  template <int n>
+    requires(n > 0)
+  NUMTRACER_ZERO_FN nt_zero_t powr(nt_zero_t) { return {}; }
+} // namespace numtracer::zero_trace
+// No common type with anything else: templates that name std::common_type_t<R1, R2> in their signature, such as
+// Kokkos::complex's operator*(complex<R1>, R2), would otherwise be viable through the conversion to double and tie
+// with the overloads above.
+template <class T>
+  requires std::is_same_v<T, std::decay_t<T>>
+struct std::common_type<T, numtracer::zero_trace::nt_zero_t> {};
+template <class T>
+  requires std::is_same_v<T, std::decay_t<T>>
+struct std::common_type<numtracer::zero_trace::nt_zero_t, T> {};
+template <> struct std::common_type<numtracer::zero_trace::nt_zero_t, numtracer::zero_trace::nt_zero_t> {
+  using type = numtracer::zero_trace::nt_zero_t;
+};
+#endif
 namespace numtracer_kernels { namespace ortho12 {
+using ::numtracer::zero_trace::nt_zero_t;
 template<int N> static inline double powr(double x){ double r=1.0; for(int i=0;i<(N<0?-N:N);++i) r*=x; return N<0?1.0/r:r; }
 // fundamental-symbol env layout (fill f[i] per call):
-//   f[0] = var(2)
-//   f[1] = var(0)
-//   f[2] = var(3)
-//   f[3] = var(1)
-static inline constexpr int nenv = 4;
+//   f[0] = var(4)
+//   f[1] = var(5)
+//   f[2] = inv(12)
+//   f[3] = var(2)
+//   f[4] = var(1)
+//   f[5] = var(3)
+//   f[6] = var(0)
+static inline constexpr int nenv = 7;
 static inline void fill(double *f, [[maybe_unused]] double l1, [[maybe_unused]] double cos1, [[maybe_unused]] double cos2, [[maybe_unused]] double p1m, [[maybe_unused]] double p2m, [[maybe_unused]] double cosP) {
   f[0] = p1m;
-  f[1] = cosP;
-  f[2] = p2m;
-  f[3] = sqrt(1. - powr<2>(cosP));
+  f[1] = p2m;
+  f[2] = 1.0/((1.00000000000000000e+00)*(p2m)*(p2m) + (1.00000000000000000e+00)*(p1m)*(p1m) - (2.00000000000000000e+00)*(cosP)*(p1m)*(p2m) - (2.00000000000000000e+00)*(sqrt(1. - powr<2>(cosP)))*(sqrt(1. - powr<2>(cosP)))*(p2m)*(p2m) + (1.00000000000000000e+00)*(sqrt(1. - powr<2>(cosP)))*(sqrt(1. - powr<2>(cosP)))*(p2m)*(p2m) + (2.00000000000000000e+00)*(cosP)*(p1m)*(p2m) - (2.00000000000000000e+00)*(cosP)*(cosP)*(p2m)*(p2m) + (1.00000000000000000e+00)*(cosP)*(cosP)*(p2m)*(p2m));
+  f[3] = cosP;
+  f[4] = sqrt(1. - powr<2>(cosP));
+  f[5] = sqrt(1. - powr<2>(cosP));
+  f[6] = cosP;
 }
-static inline double tr0([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr0([[maybe_unused]] const double *f) {
   return (16);
 }
-static inline double tr1(const double *f) { return tr0(f); }
-static inline double tr2([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr1(const double *f) { return tr0(f); }
+template <int = 0> static inline double tr2([[maybe_unused]] const double *f) {
   return (48);
 }
-static inline double tr3([[maybe_unused]] const double *f) {
-  return 0.0;
+template <int = 0> static inline nt_zero_t tr3([[maybe_unused]] const double *f) {
+  return {};
 }
-static inline double tr4(const double *f) { return tr3(f); }
-static inline double tr5(const double *f) { return tr3(f); }
-static inline double tr6(const double *f) { return tr3(f); }
-static inline double tr7(const double *f) { return tr3(f); }
-static inline double tr8(const double *f) { return tr2(f); }
-static inline double tr9(const double *f) { return tr2(f); }
-static inline double tr10(const double *f) { return tr3(f); }
-static inline double tr11(const double *f) { return tr2(f); }
-static inline double tr12(const double *f) { return tr2(f); }
-static inline double tr13(const double *f) { return tr3(f); }
-static inline double tr14(const double *f) { return tr2(f); }
-static inline double tr15(const double *f) { return tr3(f); }
-static inline double tr16(const double *f) { return tr3(f); }
-static inline double tr17(const double *f) { return tr3(f); }
-static inline double tr18([[maybe_unused]] const double *f) {
-  const double s0 = f[2];
-  const double s1 = f[0];
-  const double s2 = f[1];
-  [[maybe_unused]] const double s4 = 1;
-  const double s5 = NT_FMAD(s0, s2, s1);
-  const double s6 = s0*s5;
-  const double s7 = s1*s1;
-  const double s10 = s7*(0.25);
-  const double s11 = NT_FMAD(s2, s6, s10);
-  const double s13 = s11*(192);
-  return s13;
+template <int = 0> static inline nt_zero_t tr4(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr5(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr6(const double *f) { return tr2(f); }
+template <int = 0> static inline double tr7(const double *f) { return tr2(f); }
+template <int = 0> static inline nt_zero_t tr8(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr9(const double *f) { return tr2(f); }
+template <int = 0> static inline nt_zero_t tr10(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr11(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr12(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr13(const double *f) { return tr2(f); }
+template <int = 0> static inline double tr14(const double *f) { return tr2(f); }
+template <int = 0> static inline nt_zero_t tr15(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr16(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr17(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr18(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr19(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr20(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr21(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr22(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr23([[maybe_unused]] const double *f) {
+  const double s0 = 128;
+  const double s1 = -64;
+  const double s2 = f[6];
+  const double s4 = f[3];
+  const double s5 = s0*s4;
+  const double s6 = NT_FMAD(s1, s2, s5);
+  const double s7 = 384;
+  const double s8 = f[5];
+  const double s9 = s7*s8;
+  const double s10 = f[4];
+  const double s12 = NT_FMAD(s9, s10, s1);
+  const double s14 = NT_FMAD(s2, s6, s12);
+  const double s15 = -128;
+  const double s16 = s8*s15;
+  const double s17 = s10*s16;
+  const double s18 = s15+s17;
+  const double s20 = s4*s14;
+  const double s21 = NT_FMAD(s2, s18, s20);
+  const double s22 = -384;
+  const double s23 = 256;
+  const double s24 = s17+s23;
+  const double s25 = s4*s4;
+  const double s27 = NT_FMAD(s22, s25, s24);
+  const double s29 = NT_FMAD(s10, s27, s16);
+  const double s31 = s2*s21;
+  const double s32 = NT_FMAD(s10, s29, s31);
+  const double s33 = -256;
+  const double s34 = s2*s33;
+  const double s35 = s4*s7;
+  const double s36 = s34+s35;
+  const double s38 = s8*(768);
+  const double s40 = NT_FMAD(s10, s38, s15);
+  const double s42 = NT_FMAD(s2, s36, s40);
+  const double s43 = s8*s22;
+  const double s45 = NT_FMAD(s10, s43, s22);
+  const double s46 = s2*s45;
+  const double s48 = NT_FMAD(s4, s42, s46);
+  const double s49 = f[0];
+  const double s51 = f[1];
+  const double s52 = s32*s51;
+  const double s53 = NT_FMAD(s48, s49, s52);
+  const double s54 = 64;
+  const double s56 = NT_FMAD(s10, s54, s16);
+  const double s57 = s2*s2;
+  const double s59 = NT_FMAD(s54, s57, s54);
+  const double s60 = s10*s56;
+  const double s61 = s59+s60;
+  const double s62 = s2*s23;
+  const double s64 = s51*s61;
+  const double s65 = NT_FMAD(s49, s62, s64);
+  const double s67 = s0*s10;
+  const double s68 = NT_FMAD(s8, s33, s67);
+  const double s70 = NT_FMAD(s10, s68, s0);
+  const double s72 = s2*s65;
+  const double s73 = NT_FMAD(s49, s70, s72);
+  const double s75 = NT_FMAD(s4, s53, s73);
+  const double s76 = s54+s60;
+  const double s77 = s4*s22;
+  const double s79 = s51*s76;
+  const double s80 = NT_FMAD(s49, s77, s79);
+  const double s82 = s4*s80;
+  const double s83 = NT_FMAD(s24, s49, s82);
+  const double s85 = s10*s83;
+  const double s86 = NT_FMAD(s16, s49, s85);
+  const double s87 = s10*s86;
+  const double s89 = s2*s75;
+  const double s90 = NT_FMAD(s4, s87, s89);
+  const double s92 = NT_FMAD(s2, s22, s35);
+  const double s94 = NT_FMAD(s2, s92, s12);
+  const double s96 = NT_FMAD(s4, s94, s46);
+  const double s98 = NT_FMAD(s7, s57, s54);
+  const double s99 = s60+s98;
+  const double s101 = NT_FMAD(s4, s96, s99);
+  const double s102 = s49*s49;
+  const double s104 = s51*s90;
+  const double s105 = NT_FMAD(s101, s102, s104);
+  const double s106 = s5+s34;
+  const double s108 = NT_FMAD(s4, s106, s18);
+  const double s110 = NT_FMAD(s4, s108, s62);
+  const double s111 = s49*s102;
+  const double s113 = s51*s105;
+  const double s114 = NT_FMAD(s110, s111, s113);
+  const double s116 = NT_FMAD(s1, s25, s54);
+  const double s117 = s49*s111;
+  const double s119 = s51*s114;
+  const double s120 = NT_FMAD(s116, s117, s119);
+  const double s121 = f[2];
+  const double s122 = s120*s121;
+  const double s123 = s51*s51;
+  const double s124 = s122*s123;
+  return s124;
 }
-static inline double tr19([[maybe_unused]] const double *f) {
-  const double s0 = f[2];
-  const double s1 = f[1];
-  const double s3 = f[0];
-  const double s5 = s3*(0.5);
-  const double s6 = NT_FMAD(s0, s1, s5);
-  const double s7 = s3*s6;
-  const double s9 = s7*(-96);
-  return s9;
+template <int = 0> static inline double tr24([[maybe_unused]] const double *f) {
+  const double s0 = f[6];
+  const double s3 = NT_FMAD(s0, s0, (-1));
+  const double s4 = f[4];
+  [[maybe_unused]] const double s6 = 1;
+  const double s7 = NT_FMAD(s4, s4, s3);
+  const double s8 = f[0];
+  const double s10 = f[1];
+  const double s11 = s7*s10;
+  const double s12 = 0.5;
+  const double s13 = s11*s12;
+  const double s14 = NT_FMAD(s0, s8, s13);
+  const double s15 = s8*s8;
+  const double s17 = s12*s15;
+  const double s18 = NT_FMAD(s10, s14, s17);
+  const double s20 = s18*(-96);
+  return s20;
 }
-static inline double tr20([[maybe_unused]] const double *f) {
-  const double s0 = f[2];
-  const double s1 = f[1];
-  const double s3 = f[0];
-  const double s5 = s3*(0.5);
-  const double s6 = NT_FMAD(s0, s1, s5);
-  const double s7 = s3*s6;
-  const double s9 = s7*(96);
-  return s9;
+template <int = 0> static inline double tr25([[maybe_unused]] const double *f) {
+  const double s0 = f[3];
+  const double s1 = f[6];
+  const double s2 = -0.25;
+  const double s4 = NT_FMAD(s1, s2, s0);
+  const double s5 = f[5];
+  const double s6 = f[4];
+  const double s7 = -0.5;
+  const double s9 = NT_FMAD(s6, s7, s5);
+  const double s10 = s0*s0;
+  const double s12 = s10+(0.5);
+  const double s13 = s6*s9;
+  [[maybe_unused]] const double s14 = -1;
+  const double s16 = s13-s12;
+  [[maybe_unused]] const double s18 = 1;
+  const double s19 = NT_FMAD(s1, s4, s16);
+  const double s20 = s7+s13;
+  const double s21 = s0*s20;
+  const double s22 = s1*s19;
+  const double s24 = NT_FMAD(s7, s22, s21);
+  const double s26 = NT_FMAD(s2, s6, s5);
+  const double s28 = s10+(-1.5);
+  const double s30 = NT_FMAD(s6, s26, s28);
+  const double s32 = NT_FMAD(s6, s30, s5);
+  const double s34 = NT_FMAD(s6, s32, s2);
+  const double s36 = s7*s34;
+  const double s37 = NT_FMAD(s1, s24, s36);
+  const double s38 = -0.33333333333333331;
+  const double s40 = NT_FMAD(s1, s38, s0);
+  const double s43 = s16*(0.66666666666666663);
+  const double s44 = NT_FMAD(s1, s40, s43);
+  const double s46 = -0.66666666666666663;
+  const double s47 = s21*s46;
+  const double s48 = NT_FMAD(s1, s44, s47);
+  const double s49 = f[0];
+  const double s51 = f[1];
+  const double s52 = s37*s51;
+  const double s53 = s46*s52;
+  const double s54 = NT_FMAD(s48, s49, s53);
+  const double s56 = NT_FMAD(s1, s7, s0);
+  const double s57 = s1*s56;
+  const double s58 = 0.33333333333333331;
+  const double s60 = NT_FMAD(s16, s58, s57);
+  const double s61 = s49*s49;
+  const double s63 = s51*s54;
+  const double s64 = NT_FMAD(s60, s61, s63);
+  const double s65 = s20+s57;
+  const double s66 = f[2];
+  const double s68 = s58*s65;
+  const double s69 = NT_FMAD(s64, s66, s68);
+  const double s71 = s1-s0;
+  const double s72 = s66*s71;
+  const double s74 = NT_FMAD(s61, s72, s71);
+  const double s75 = s49*s74;
+  const double s77 = s38*s75;
+  const double s78 = NT_FMAD(s51, s69, s77);
+  const double s81 = NT_FMAD(s61, s66, (2));
+  const double s82 = s61*s81;
+  const double s85 = s82*(-0.083333333333333329);
+  const double s86 = NT_FMAD(s51, s78, s85);
+  const double s88 = s86*(192);
+  return s88;
 }
-static inline double tr21([[maybe_unused]] const double *f) {
-  const double s0 = f[0];
+template <int = 0> static inline double tr26([[maybe_unused]] const double *f) {
+  const double s0 = f[3];
   const double s1 = s0*s0;
-  const double s3 = s1*(-48);
-  return s3;
+  const double s3 = s1+(-2);
+  const double s4 = f[4];
+  const double s5 = s4*s4;
+  const double s7 = s3+s5;
+  const double s8 = f[6];
+  const double s9 = s8*s8;
+  const double s10 = 0.5;
+  const double s12 = NT_FMAD(s9, s10, s7);
+  const double s13 = f[5];
+  const double s14 = s4*s13;
+  const double s15 = s0*s14;
+  const double s16 = s8*s12;
+  const double s18 = NT_FMAD(s10, s16, s15);
+  const double s19 = s1+(1);
+  const double s20 = -0.5;
+  const double s22 = NT_FMAD(s5, s20, s19);
+  const double s24 = NT_FMAD(s5, s22, s20);
+  const double s26 = s20*s24;
+  const double s27 = NT_FMAD(s8, s18, s26);
+  const double s28 = s7+s9;
+  const double s30 = NT_FMAD(s8, s28, s15);
+  const double s31 = f[0];
+  const double s33 = f[1];
+  const double s34 = s27*s33;
+  const double s35 = NT_FMAD(s30, s31, s34);
+  const double s38 = NT_FMAD(s7, (0.33333333333333331), s9);
+  const double s39 = s31*s31;
+  const double s41 = s33*s35;
+  const double s42 = 0.66666666666666663;
+  const double s43 = s41*s42;
+  const double s44 = NT_FMAD(s38, s39, s43);
+  const double s46 = NT_FMAD(s8, s10, s0);
+  const double s48 = NT_FMAD(s4, s10, s13);
+  const double s50 = NT_FMAD(s4, s48, s10);
+  const double s52 = NT_FMAD(s8, s46, s50);
+  const double s53 = f[2];
+  const double s55 = 0.16666666666666666;
+  const double s56 = s52*s55;
+  const double s57 = NT_FMAD(s44, s53, s56);
+  const double s58 = s39*s53;
+  const double s59 = 0.25;
+  const double s60 = s58+s59;
+  const double s62 = s0*s59;
+  const double s63 = NT_FMAD(s8, s60, s62);
+  const double s64 = s31*s63;
+  const double s66 = s42*s64;
+  const double s67 = NT_FMAD(s33, s57, s66);
+  const double s68 = s10+s58;
+  const double s69 = s39*s68;
+  const double s71 = s55*s69;
+  const double s72 = NT_FMAD(s33, s67, s71);
+  const double s74 = s72*(192);
+  return s74;
 }
-static inline double tr22([[maybe_unused]] const double *f) {
-  const double s0 = f[1];
-  const double s2 = f[3];
-  const double s3 = s2*s2;
-  const double s5 = s3*(0.33333333333333331);
-  const double s6 = NT_FMAD(s0, s0, s5);
-  const double s7 = f[0];
-  const double s9 = f[2];
+template <int = 0> static inline double tr27(const double *f) { return tr24(f); }
+template <int = 0> static inline double tr28([[maybe_unused]] const double *f) {
+  const double s0 = f[6];
+  const double s3 = NT_FMAD(s0, s0, (-1));
+  const double s4 = f[4];
+  [[maybe_unused]] const double s6 = 1;
+  const double s7 = NT_FMAD(s4, s4, s3);
+  const double s8 = f[0];
+  const double s10 = f[1];
+  const double s11 = s7*s10;
+  const double s12 = 0.5;
+  const double s13 = s11*s12;
+  const double s14 = NT_FMAD(s0, s8, s13);
+  const double s15 = s8*s8;
+  const double s17 = s12*s15;
+  const double s18 = NT_FMAD(s10, s14, s17);
+  const double s20 = s18*(96);
+  return s20;
+}
+template <int = 0> static inline double tr29(const double *f) { return tr25(f); }
+template <int = 0> static inline double tr30([[maybe_unused]] const double *f) {
+  const double s0 = f[3];
+  const double s1 = s0*s0;
+  const double s3 = s1+(-1.5);
+  const double s4 = f[4];
+  const double s5 = s4*s4;
+  const double s6 = 0.5;
+  const double s8 = NT_FMAD(s5, s6, s3);
+  const double s9 = f[6];
+  const double s10 = s9*s9;
+  const double s13 = NT_FMAD(s10, (0.25), s8);
+  const double s14 = f[5];
+  const double s15 = s4*s14;
+  const double s16 = s0*s15;
+  const double s17 = s9*s13;
+  const double s19 = NT_FMAD(s6, s17, s16);
+  const double s20 = s1+s6;
+  const double s21 = -0.25;
+  const double s23 = NT_FMAD(s5, s21, s20);
+  const double s25 = NT_FMAD(s5, s23, s21);
+  const double s28 = s25*(-0.5);
+  const double s29 = NT_FMAD(s9, s19, s28);
+  const double s31 = NT_FMAD(s6, s10, s8);
+  const double s34 = NT_FMAD(s9, s31, s16);
+  const double s35 = f[0];
+  const double s37 = f[1];
+  const double s38 = s29*s37;
+  const double s39 = NT_FMAD(s34, s35, s38);
+  const double s42 = NT_FMAD(s8, (0.66666666666666663), s10);
+  const double s43 = s35*s35;
+  const double s44 = s42*s43;
+  const double s47 = s44*(0.75);
+  const double s48 = NT_FMAD(s37, s39, s47);
+  const double s50 = NT_FMAD(s6, s9, s0);
+  const double s52 = NT_FMAD(s4, s6, s14);
+  const double s54 = NT_FMAD(s4, s52, s6);
+  const double s56 = NT_FMAD(s9, s50, s54);
+  const double s57 = f[2];
+  const double s59 = s6*s56;
+  const double s60 = NT_FMAD(s48, s57, s59);
+  const double s61 = s43*s57;
+  const double s62 = (1)+s61;
+  const double s64 = NT_FMAD(s9, s62, s0);
+  const double s65 = s35*s64;
+  const double s67 = s6*s65;
+  const double s68 = NT_FMAD(s37, s60, s67);
+  const double s70 = s61+(2);
+  const double s71 = s43*s70;
+  const double s74 = s71*(0.125);
+  const double s75 = NT_FMAD(s37, s68, s74);
+  const double s77 = s75*(128);
+  return s77;
+}
+template <int = 0> static inline double tr31(const double *f) { return tr24(f); }
+template <int = 0> static inline double tr32(const double *f) { return tr28(f); }
+template <int = 0> static inline double tr33(const double *f) { return tr25(f); }
+template <int = 0> static inline double tr34(const double *f) { return tr30(f); }
+template <int = 0> static inline double tr35(const double *f) { return tr24(f); }
+template <int = 0> static inline double tr36(const double *f) { return tr28(f); }
+template <int = 0> static inline double tr37(const double *f) { return tr25(f); }
+template <int = 0> static inline nt_zero_t tr38(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr39(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr40(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr41([[maybe_unused]] const double *f) {
+  const double s0 = 16;
+  const double s2 = -32;
+  const double s3 = f[4];
+  const double s4 = s3*s3;
+  const double s6 = NT_FMAD((32), s4, s2);
+  const double s7 = f[6];
+  const double s8 = s7*s7;
+  const double s10 = NT_FMAD(s0, s8, s6);
+  const double s12 = NT_FMAD(s0, s4, s2);
+  const double s14 = NT_FMAD(s4, s12, s0);
+  const double s16 = NT_FMAD(s8, s10, s14);
+  const double s17 = 64;
+  const double s20 = NT_FMAD(s4, s17, (-64));
+  const double s22 = NT_FMAD(s8, s17, s20);
+  const double s23 = s7*s22;
+  const double s24 = f[0];
+  const double s26 = f[1];
+  const double s27 = s16*s26;
+  const double s28 = NT_FMAD(s23, s24, s27);
+  const double s31 = NT_FMAD(s8, (96), s6);
+  const double s32 = s24*s24;
+  const double s34 = s26*s28;
+  const double s35 = NT_FMAD(s31, s32, s34);
+  const double s36 = s7*s17;
+  const double s37 = s24*s32;
+  const double s39 = s26*s35;
+  const double s40 = NT_FMAD(s36, s37, s39);
+  const double s41 = s24*s37;
+  const double s43 = s26*s40;
+  const double s44 = NT_FMAD(s0, s41, s43);
+  const double s45 = f[2];
+  const double s46 = s44*s45;
+  return s46;
+}
+template <int = 0> static inline nt_zero_t tr42(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr43(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr44(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr45(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr46(const double *f) { return tr41(f); }
+template <int = 0> static inline nt_zero_t tr47(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr48(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr49(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr50(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr51(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr52(const double *f) { return tr41(f); }
+template <int = 0> static inline nt_zero_t tr53(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr54(const double *f) { return tr41(f); }
+template <int = 0> static inline nt_zero_t tr55(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr56(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr57(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr58(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr59(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr60(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr61(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr62(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr63(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr64(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr65(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr66(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr67(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr68(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr69(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr70(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr71([[maybe_unused]] const double *f) {
+  const double s0 = 16;
+  const double s2 = -32;
+  const double s3 = f[4];
+  const double s4 = s3*s3;
+  const double s6 = NT_FMAD((32), s4, s2);
+  const double s7 = f[6];
+  const double s8 = s7*s7;
+  const double s10 = NT_FMAD(s0, s8, s6);
+  const double s12 = NT_FMAD(s0, s4, s2);
+  const double s14 = NT_FMAD(s4, s12, s0);
+  const double s16 = NT_FMAD(s8, s10, s14);
+  const double s17 = 64;
+  const double s20 = NT_FMAD(s4, s17, (-64));
+  const double s22 = NT_FMAD(s8, s17, s20);
+  const double s23 = s7*s22;
+  const double s24 = f[0];
+  const double s26 = f[1];
+  const double s27 = s16*s26;
+  const double s28 = NT_FMAD(s23, s24, s27);
+  const double s31 = NT_FMAD(s8, (96), s6);
+  const double s32 = s24*s24;
+  const double s34 = s26*s28;
+  const double s35 = NT_FMAD(s31, s32, s34);
+  const double s36 = -16;
+  const double s37 = f[3];
+  const double s38 = s2*s37;
+  const double s40 = NT_FMAD(s7, s36, s38);
+  const double s41 = f[5];
+  const double s43 = s3*s36;
+  const double s44 = NT_FMAD(s2, s41, s43);
+  const double s46 = NT_FMAD(s3, s44, s36);
+  const double s48 = NT_FMAD(s7, s40, s46);
+  const double s49 = f[2];
+  const double s51 = NT_FMAD(s35, s49, s48);
+  const double s52 = s17*s49;
+  const double s54 = NT_FMAD(s32, s52, s2);
+  const double s56 = NT_FMAD(s7, s54, s38);
+  const double s58 = s26*s51;
+  const double s59 = NT_FMAD(s24, s56, s58);
+  const double s60 = s0*s49;
+  const double s62 = NT_FMAD(s32, s60, s36);
+  const double s64 = s26*s59;
+  const double s65 = NT_FMAD(s32, s62, s64);
+  return s65;
+}
+template <int = 0> static inline nt_zero_t tr72(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr73(const double *f) { return tr71(f); }
+template <int = 0> static inline double tr74([[maybe_unused]] const double *f) {
+  const double s0 = f[3];
+  const double s2 = -1;
+  const double s3 = NT_FMAD(s0, s0, s2);
+  const double s4 = f[5];
+  const double s5 = f[4];
+  const double s6 = s4*s5;
+  const double s7 = s0*s6;
+  const double s8 = f[6];
+  const double s9 = s3*s8;
+  const double s10 = 0.5;
+  const double s12 = NT_FMAD(s9, s10, s7);
+  const double s13 = s5*s5;
+  [[maybe_unused]] const double s14 = 1;
+  const double s15 = s3+s13;
+  const double s17 = -0.5;
+  const double s18 = s15*s17;
+  const double s19 = NT_FMAD(s8, s12, s18);
+  const double s20 = 0.66666666666666663;
+  const double s22 = NT_FMAD(s9, s20, s7);
+  const double s23 = f[0];
+  const double s25 = f[1];
+  const double s26 = s19*s25;
+  const double s27 = 0.33333333333333331;
+  const double s28 = s26*s27;
+  const double s29 = NT_FMAD(s22, s23, s28);
+  const double s30 = s2+s13;
+  const double s31 = s4*s30;
+  const double s32 = s5*s31;
+  const double s33 = s0*s23;
+  const double s36 = NT_FMAD(s25, s32, -s33);
+  const double s37 = s23*s30;
+  const double s40 = NT_FMAD(s0, s36, -s37);
+  const double s42 = s27*s40;
+  const double s43 = NT_FMAD(s8, s29, s42);
+  const double s44 = s0*s30;
+  const double s46 = s25*s44;
+  const double s47 = s17*s46;
+  const double s48 = NT_FMAD(s6, s23, s47);
+  const double s49 = s4*s23;
+  const double s52 = NT_FMAD(s5, s48, -s49);
+  const double s53 = s5*s52;
+  const double s54 = s0*s53;
+  const double s56 = s27*s54;
+  const double s57 = NT_FMAD(s8, s43, s56);
+  const double s58 = s7+s9;
+  const double s61 = s15*(-0.16666666666666666);
+  const double s62 = NT_FMAD(s8, s58, s61);
+  const double s63 = s23*s23;
+  const double s65 = s25*s57;
+  const double s66 = NT_FMAD(s62, s63, s65);
+  const double s68 = NT_FMAD(s7, s10, s9);
+  const double s69 = s23*s63;
+  const double s70 = s68*s69;
+  const double s72 = s20*s70;
+  const double s73 = NT_FMAD(s25, s66, s72);
+  const double s74 = s23*s69;
+  const double s75 = s3*s74;
+  const double s78 = s75*(0.16666666666666666);
+  const double s79 = NT_FMAD(s25, s73, s78);
+  const double s80 = f[2];
+  const double s81 = s79*s80;
+  const double s82 = s25*s25;
+  const double s83 = s81*s82;
+  const double s85 = s83*(384);
+  return s85;
+}
+template <int = 0> static inline nt_zero_t tr75(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr76([[maybe_unused]] const double *f) {
+  const double s0 = f[6];
+  const double s1 = f[1];
+  const double s2 = s0*s1;
+  const double s3 = f[0];
+  [[maybe_unused]] const double s4 = 1;
+  const double s5 = s2+s3;
+  const double s6 = f[4];
+  const double s7 = f[3];
+  const double s8 = s6*s7;
+  const double s9 = s1*s8;
+  const double s10 = f[5];
+  const double s13 = s9*(-0.5);
+  const double s14 = NT_FMAD(s5, s10, s13);
+  const double s15 = 0.5;
+  const double s17 = NT_FMAD(s2, s15, s3);
+  const double s18 = s0*s17;
+  const double s20 = s6*s14;
+  const double s21 = NT_FMAD(s7, s18, s20);
+  const double s25 = NT_FMAD(s7, s21, -s18);
+  const double s27 = NT_FMAD(s7, s7, (-1));
+  const double s28 = s3*s3;
+  const double s29 = s27*s28;
+  const double s31 = s15*s29;
+  const double s32 = NT_FMAD(s1, s25, s31);
+  const double s33 = s1*s1;
+  const double s34 = s32*s33;
+  const double s36 = s34*(128);
+  return s36;
+}
+template <int = 0> static inline nt_zero_t tr77(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr78([[maybe_unused]] const double *f) {
+  const double s0 = f[6];
+  const double s1 = f[1];
+  const double s2 = s0*s1;
+  const double s3 = f[0];
+  [[maybe_unused]] const double s4 = 1;
+  const double s5 = s2+s3;
+  const double s6 = f[4];
+  const double s7 = f[3];
+  const double s8 = s6*s7;
+  const double s9 = s1*s8;
+  const double s10 = f[5];
+  const double s13 = s9*(-0.5);
+  const double s14 = NT_FMAD(s5, s10, s13);
+  const double s15 = 0.5;
+  const double s17 = NT_FMAD(s2, s15, s3);
+  const double s18 = s0*s17;
+  const double s20 = s6*s14;
+  const double s21 = NT_FMAD(s7, s18, s20);
+  const double s25 = NT_FMAD(s7, s21, -s18);
+  const double s27 = NT_FMAD(s7, s7, (-1));
+  const double s28 = s3*s3;
+  const double s29 = s27*s28;
+  const double s31 = s15*s29;
+  const double s32 = NT_FMAD(s1, s25, s31);
+  const double s33 = s1*s1;
+  const double s34 = s32*s33;
+  const double s36 = s34*(-128);
+  return s36;
+}
+template <int = 0> static inline nt_zero_t tr79(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr80(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr81(const double *f) { return tr78(f); }
+template <int = 0> static inline nt_zero_t tr82(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr83([[maybe_unused]] const double *f) {
+  const double s0 = f[3];
+  const double s1 = f[6];
+  const double s2 = -0.5;
+  const double s3 = s1*s2;
+  const double s4 = s0+s3;
+  const double s5 = f[5];
+  const double s6 = f[4];
+  const double s7 = -1;
+  const double s8 = -s5;
+  const double s9 = s6+s8;
   const double s10 = s6*s9;
-  [[maybe_unused]] const double s11 = 1;
-  const double s12 = NT_FMAD(s0, s7, s10);
-  const double s13 = s7*s7;
-  const double s16 = s13*(0.25);
-  const double s17 = NT_FMAD(s9, s12, s16);
-  const double s19 = s17*(192);
-  return s19;
+  const double s13 = NT_FMAD(s1, s4, -s10);
+  const double s14 = s6*s6;
+  const double s15 = s7+s14;
+  const double s16 = s0*s15;
+  [[maybe_unused]] const double s18 = 1;
+  const double s19 = NT_FMAD(s1, s13, s16);
+  const double s21 = NT_FMAD(s2, s6, s5);
+  const double s23 = NT_FMAD(s14, s21, s8);
+  const double s26 = NT_FMAD(s6, s23, (0.5));
+  const double s28 = NT_FMAD(s1, s19, s26);
+  const double s29 = -0.66666666666666663;
+  const double s31 = NT_FMAD(s1, s29, s0);
+  const double s33 = s10*s29;
+  const double s34 = NT_FMAD(s1, s31, s33);
+  const double s36 = 0.33333333333333331;
+  const double s37 = s16*s36;
+  const double s38 = NT_FMAD(s1, s34, s37);
+  const double s39 = f[0];
+  const double s41 = f[1];
+  const double s42 = s28*s41;
+  const double s43 = s36*s42;
+  const double s44 = NT_FMAD(s38, s39, s43);
+  const double s46 = s1-s0;
+  const double s48 = s10*s36;
+  const double s49 = NT_FMAD(s1, s46, s48);
+  const double s50 = s39*s39;
+  const double s51 = s49*s50;
+  const double s54 = NT_FMAD(s41, s44, -s51);
+  const double s56 = NT_FMAD(s1, s1, s15);
+  const double s57 = f[2];
+  const double s60 = s56*(0.16666666666666666);
+  const double s61 = NT_FMAD(s54, s57, s60);
+  const double s63 = NT_FMAD(s0, s2, s1);
+  const double s64 = s57*s63;
+  const double s66 = NT_FMAD(s50, s64, s3);
+  const double s67 = s39*s66;
+  const double s69 = s29*s67;
+  const double s70 = NT_FMAD(s41, s61, s69);
+  const double s72 = NT_FMAD(s50, s57, s7);
+  const double s73 = s50*s72;
+  const double s76 = s73*(-0.16666666666666666);
+  const double s77 = NT_FMAD(s41, s70, s76);
+  const double s79 = s77*(-96);
+  return s79;
 }
-static inline double tr23(const double *f) { return tr19(f); }
-static inline double tr24(const double *f) { return tr20(f); }
-static inline double tr25(const double *f) { return tr21(f); }
-static inline double tr26(const double *f) { return tr22(f); }
-static inline double tr27(const double *f) { return tr19(f); }
-static inline double tr28(const double *f) { return tr20(f); }
-static inline double tr29(const double *f) { return tr21(f); }
-static inline double tr30(const double *f) { return tr3(f); }
-static inline double tr31(const double *f) { return tr3(f); }
-static inline double tr32(const double *f) { return tr3(f); }
-static inline double tr33([[maybe_unused]] const double *f) {
-  const double s0 = f[3];
-  const double s1 = s0*s0;
-  const double s2 = f[2];
-  const double s3 = s2*s2;
-  const double s4 = s1*s3;
-  const double s5 = f[0];
-  const double s6 = s5*s5;
-  const double s7 = s4*s6;
-  const double s9 = s7*(64);
-  return s9;
+template <int = 0> static inline double tr84([[maybe_unused]] const double *f) {
+  const double s0 = -32;
+  const double s1 = 16;
+  const double s2 = f[6];
+  const double s4 = f[3];
+  const double s5 = s0*s4;
+  const double s6 = NT_FMAD(s1, s2, s5);
+  const double s8 = f[4];
+  const double s9 = (48)*s8;
+  const double s10 = f[5];
+  const double s11 = s0*s10;
+  const double s12 = s9+s11;
+  const double s13 = -16;
+  const double s15 = NT_FMAD(s8, s12, s13);
+  const double s17 = NT_FMAD(s2, s6, s15);
+  const double s18 = -64;
+  const double s19 = 64;
+  const double s20 = s8*s8;
+  const double s21 = s18*s20;
+  const double s22 = s19+s21;
+  const double s23 = s4*s22;
+  const double s25 = NT_FMAD(s2, s17, s23);
+  const double s27 = NT_FMAD(s10, s18, s9);
+  const double s29 = NT_FMAD(s8, s27, s0);
+  const double s30 = s10*s19;
+  const double s32 = NT_FMAD(s8, s29, s30);
+  const double s34 = NT_FMAD(s8, s32, s13);
+  const double s36 = NT_FMAD(s2, s25, s34);
+  const double s38 = 96;
+  const double s40 = s4*(-160);
+  const double s41 = NT_FMAD(s2, s38, s40);
+  const double s43 = 192;
+  const double s45 = s10*(-128);
+  const double s46 = NT_FMAD(s8, s43, s45);
+  const double s48 = NT_FMAD(s8, s46, s18);
+  const double s50 = NT_FMAD(s2, s41, s48);
+  const double s51 = -192;
+  const double s53 = NT_FMAD(s20, s51, s43);
+  const double s54 = s4*s53;
+  const double s56 = NT_FMAD(s2, s50, s54);
+  const double s57 = f[0];
+  const double s59 = f[1];
+  const double s60 = s36*s59;
+  const double s61 = NT_FMAD(s56, s57, s60);
+  const double s63 = NT_FMAD(s8, s38, s45);
+  const double s65 = NT_FMAD(s8, s63, s18);
+  const double s66 = s0*s20;
+  const double s67 = s19+s66;
+  const double s68 = s4*s67;
+  const double s70 = s57*s65;
+  const double s71 = NT_FMAD(s59, s68, s70);
+  const double s73 = s10*(128);
+  const double s75 = s8*s71;
+  const double s76 = NT_FMAD(s57, s73, s75);
+  const double s78 = s0*s57;
+  const double s79 = NT_FMAD(s5, s59, s78);
+  const double s81 = NT_FMAD(s8, s76, s79);
+  const double s83 = NT_FMAD(s2, s61, s81);
+  const double s85 = NT_FMAD(s1, s8, s11);
+  const double s87 = NT_FMAD(s8, s85, s13);
+  const double s89 = NT_FMAD(s8, s87, s30);
+  const double s91 = NT_FMAD(s8, s89, s13);
+  const double s93 = s59*s91;
+  const double s94 = NT_FMAD(s57, s68, s93);
+  const double s96 = s8*s94;
+  const double s97 = NT_FMAD(s11, s59, s96);
+  const double s99 = s1*s59;
+  const double s100 = NT_FMAD(s5, s57, s99);
+  const double s102 = NT_FMAD(s8, s97, s100);
+  const double s104 = NT_FMAD(s2, s83, s102);
+  const double s107 = s2*(240);
+  const double s108 = s4*(-320);
+  const double s109 = s107+s108;
+  const double s112 = s10*s51;
+  const double s113 = NT_FMAD(s8, (288), s112);
+  const double s114 = -96;
+  const double s116 = NT_FMAD(s8, s113, s114);
+  const double s118 = NT_FMAD(s2, s109, s116);
+  const double s120 = NT_FMAD(s2, s118, s54);
+  const double s122 = NT_FMAD(s2, s120, s34);
+  const double s123 = s57*s57;
+  const double s125 = s59*s104;
+  const double s126 = NT_FMAD(s122, s123, s125);
+  const double s129 = NT_FMAD(s2, (320), s108);
+  const double s131 = NT_FMAD(s2, s129, s48);
+  const double s133 = NT_FMAD(s2, s131, s23);
+  const double s134 = s57*s123;
+  const double s136 = s59*s126;
+  const double s137 = NT_FMAD(s133, s134, s136);
+  const double s138 = 32;
+  const double s140 = NT_FMAD(s13, s20, s138);
+  const double s141 = s2*s2;
+  const double s143 = NT_FMAD(s0, s141, s140);
+  const double s145 = NT_FMAD(s13, s141, s138);
+  const double s147 = NT_FMAD(s141, s145, s13);
+  const double s149 = NT_FMAD(s20, s143, s147);
+  const double s151 = NT_FMAD(s18, s141, s19);
+  const double s152 = s21+s151;
+  const double s153 = s2*s152;
+  const double s155 = s59*s149;
+  const double s156 = NT_FMAD(s57, s153, s155);
+  const double s157 = f[2];
+  const double s159 = NT_FMAD(s137, s157, s156);
+  const double s160 = s40+s107;
+  const double s162 = NT_FMAD(s2, s160, s15);
+  const double s163 = s157*s162;
+  const double s165 = NT_FMAD(s114, s141, s138);
+  const double s166 = s66+s165;
+  const double s168 = NT_FMAD(s123, s163, s166);
+  const double s170 = s59*s159;
+  const double s171 = NT_FMAD(s123, s168, s170);
+  const double s172 = s38*s157;
+  const double s174 = NT_FMAD(s123, s172, s18);
+  const double s175 = s5*s157;
+  const double s177 = s2*s174;
+  const double s178 = NT_FMAD(s123, s175, s177);
+  const double s180 = s59*s171;
+  const double s181 = NT_FMAD(s134, s178, s180);
+  const double s182 = s1*s157;
+  const double s184 = NT_FMAD(s123, s182, s13);
+  const double s185 = s57*s134;
+  const double s187 = s59*s181;
+  const double s188 = NT_FMAD(s184, s185, s187);
+  return s188;
 }
-static inline double tr34(const double *f) { return tr3(f); }
-static inline double tr35(const double *f) { return tr3(f); }
-static inline double tr36(const double *f) { return tr19(f); }
-static inline double tr37(const double *f) { return tr21(f); }
-static inline double tr38([[maybe_unused]] const double *f) {
-  const double s0 = f[3];
-  const double s1 = s0*s0;
-  const double s2 = f[2];
-  const double s3 = s2*s2;
-  const double s4 = s1*s3;
-  const double s5 = f[0];
-  const double s6 = s5*s5;
-  const double s7 = s4*s6;
-  const double s9 = s7*(-64);
-  return s9;
+template <int = 0> static inline double tr85([[maybe_unused]] const double *f) {
+  const double s0 = 128;
+  const double s1 = -64;
+  const double s2 = f[6];
+  const double s4 = f[3];
+  const double s5 = s0*s4;
+  const double s6 = NT_FMAD(s1, s2, s5);
+  const double s7 = 384;
+  const double s8 = f[5];
+  const double s9 = s7*s8;
+  const double s10 = f[4];
+  const double s12 = NT_FMAD(s9, s10, s1);
+  const double s14 = NT_FMAD(s2, s6, s12);
+  const double s15 = -128;
+  const double s16 = s8*s15;
+  const double s17 = s10*s16;
+  const double s18 = s15+s17;
+  const double s20 = s4*s14;
+  const double s21 = NT_FMAD(s2, s18, s20);
+  const double s22 = -384;
+  const double s23 = 256;
+  const double s24 = s17+s23;
+  const double s25 = s4*s4;
+  const double s27 = NT_FMAD(s22, s25, s24);
+  const double s29 = NT_FMAD(s10, s27, s16);
+  const double s31 = s2*s21;
+  const double s32 = NT_FMAD(s10, s29, s31);
+  const double s33 = -256;
+  const double s34 = s2*s33;
+  const double s35 = s4*s7;
+  const double s36 = s34+s35;
+  const double s38 = s8*(768);
+  const double s40 = NT_FMAD(s10, s38, s15);
+  const double s42 = NT_FMAD(s2, s36, s40);
+  const double s43 = s8*s22;
+  const double s45 = NT_FMAD(s10, s43, s22);
+  const double s46 = s2*s45;
+  const double s48 = NT_FMAD(s4, s42, s46);
+  const double s49 = f[0];
+  const double s51 = f[1];
+  const double s52 = s32*s51;
+  const double s53 = NT_FMAD(s48, s49, s52);
+  const double s54 = 64;
+  const double s55 = s10*s54;
+  const double s56 = s16+s55;
+  const double s57 = s2*s2;
+  const double s59 = NT_FMAD(s54, s57, s54);
+  const double s60 = s10*s56;
+  const double s61 = s59+s60;
+  const double s62 = s2*s23;
+  const double s64 = s51*s61;
+  const double s65 = NT_FMAD(s49, s62, s64);
+  const double s67 = s0*s10;
+  const double s68 = NT_FMAD(s8, s33, s67);
+  const double s70 = NT_FMAD(s10, s68, s0);
+  const double s72 = s2*s65;
+  const double s73 = NT_FMAD(s49, s70, s72);
+  const double s75 = NT_FMAD(s4, s53, s73);
+  const double s76 = s54+s60;
+  const double s77 = s4*s22;
+  const double s79 = s51*s76;
+  const double s80 = NT_FMAD(s49, s77, s79);
+  const double s82 = s4*s80;
+  const double s83 = NT_FMAD(s24, s49, s82);
+  const double s84 = s16*s49;
+  const double s86 = NT_FMAD(s10, s83, s84);
+  const double s87 = s10*s86;
+  const double s89 = s2*s75;
+  const double s90 = NT_FMAD(s4, s87, s89);
+  const double s92 = NT_FMAD(s2, s22, s35);
+  const double s94 = NT_FMAD(s2, s92, s12);
+  const double s96 = NT_FMAD(s4, s94, s46);
+  const double s98 = NT_FMAD(s7, s57, s54);
+  const double s99 = s60+s98;
+  const double s101 = NT_FMAD(s4, s96, s99);
+  const double s102 = s49*s49;
+  const double s104 = s51*s90;
+  const double s105 = NT_FMAD(s101, s102, s104);
+  const double s106 = s5+s34;
+  const double s108 = NT_FMAD(s4, s106, s18);
+  const double s110 = NT_FMAD(s4, s108, s62);
+  const double s111 = s49*s102;
+  const double s113 = s51*s105;
+  const double s114 = NT_FMAD(s110, s111, s113);
+  const double s116 = NT_FMAD(s1, s25, s54);
+  const double s118 = s2*s116;
+  const double s119 = NT_FMAD(s4, s17, s118);
+  const double s121 = NT_FMAD(s15, s25, s0);
+  const double s123 = s51*s119;
+  const double s124 = NT_FMAD(s49, s121, s123);
+  const double s125 = s4*s55;
+  const double s127 = NT_FMAD(s51, s125, s84);
+  const double s128 = s10*s127;
+  const double s130 = s2*s124;
+  const double s131 = NT_FMAD(s4, s128, s130);
+  const double s132 = f[2];
+  const double s134 = NT_FMAD(s114, s132, s131);
+  const double s135 = s116*s132;
+  const double s137 = NT_FMAD(s102, s135, s116);
+  const double s139 = s51*s134;
+  const double s140 = NT_FMAD(s102, s137, s139);
+  const double s141 = s51*s51;
+  const double s142 = s140*s141;
+  return s142;
 }
-static inline double tr39(const double *f) { return tr33(f); }
-static inline double tr40(const double *f) { return tr3(f); }
-static inline double tr41(const double *f) { return tr3(f); }
-static inline double tr42([[maybe_unused]] const double *f) {
-  const double s0 = f[3];
-  const double s1 = s0*s0;
-  const double s2 = f[2];
-  const double s3 = s2*s2;
-  const double s4 = s1*s3;
-  const double s6 = s4*(64);
-  return s6;
-}
-static inline double tr43(const double *f) { return tr3(f); }
-static inline double tr44(const double *f) { return tr3(f); }
-static inline double tr45(const double *f) { return tr3(f); }
-static inline double tr46(const double *f) { return tr3(f); }
-static inline double tr47(const double *f) { return tr3(f); }
-static inline double tr48(const double *f) { return tr3(f); }
-static inline double tr49([[maybe_unused]] const double *f) {
-  const double s0 = f[2];
-  const double s1 = f[0];
-  const double s2 = f[1];
-  [[maybe_unused]] const double s4 = 1;
-  const double s5 = NT_FMAD(s0, s2, s1);
-  const double s6 = s0*s5;
-  const double s7 = s1*s1;
-  const double s10 = s7*(0.25);
-  const double s11 = NT_FMAD(s2, s6, s10);
-  const double s13 = s11*(64);
-  return s13;
-}
-static inline double tr50(const double *f) { return tr49(f); }
-static inline double tr51(const double *f) { return tr3(f); }
-static inline double tr52(const double *f) { return tr3(f); }
-static inline double tr53(const double *f) { return tr3(f); }
-static inline double tr54(const double *f) { return tr3(f); }
-static inline double tr55(const double *f) { return tr3(f); }
-static inline double tr56(const double *f) { return tr3(f); }
-static inline double tr57(const double *f) { return tr3(f); }
-static inline double tr58(const double *f) { return tr49(f); }
-static inline double tr59(const double *f) { return tr49(f); }
-static inline double tr60(const double *f) { return tr3(f); }
-static inline double tr61(const double *f) { return tr3(f); }
-static inline double tr62(const double *f) { return tr3(f); }
-static inline double tr63([[maybe_unused]] const double *f) {
-  const double s0 = f[3];
-  const double s1 = s0*s0;
-  const double s2 = f[2];
-  const double s3 = s2*s2;
-  const double s4 = s1*s3;
-  const double s6 = s4*(-64);
-  return s6;
-}
-static inline double tr64(const double *f) { return tr3(f); }
-static inline double tr65([[maybe_unused]] const double *f) {
-  const double s0 = f[2];
-  const double s1 = f[1];
-  const double s3 = f[0];
-  const double s5 = s3*(0.5);
-  const double s6 = NT_FMAD(s0, s1, s5);
-  const double s7 = f[3];
+template <int = 0> static inline nt_zero_t tr86(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr87(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr88(const double *f) { return tr74(f); }
+template <int = 0> static inline double tr89(const double *f) { return tr76(f); }
+template <int = 0> static inline nt_zero_t tr90(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr91(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr92(const double *f) { return tr83(f); }
+template <int = 0> static inline nt_zero_t tr93(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr94(const double *f) { return tr78(f); }
+template <int = 0> static inline nt_zero_t tr95(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr96(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr97(const double *f) { return tr71(f); }
+template <int = 0> static inline nt_zero_t tr98(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr99(const double *f) { return tr74(f); }
+template <int = 0> static inline double tr100(const double *f) { return tr78(f); }
+template <int = 0> static inline double tr101(const double *f) { return tr71(f); }
+template <int = 0> static inline nt_zero_t tr102(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr103(const double *f) { return tr74(f); }
+template <int = 0> static inline double tr104(const double *f) { return tr78(f); }
+template <int = 0> static inline nt_zero_t tr105(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr106(const double *f) { return tr71(f); }
+template <int = 0> static inline nt_zero_t tr107(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr108(const double *f) { return tr74(f); }
+template <int = 0> static inline double tr109(const double *f) { return tr78(f); }
+template <int = 0> static inline nt_zero_t tr110(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr111(const double *f) { return tr78(f); }
+template <int = 0> static inline double tr112([[maybe_unused]] const double *f) {
+  const double s0 = -16;
+  const double s2 = 32;
+  const double s3 = f[4];
+  const double s4 = s3*s3;
+  const double s6 = NT_FMAD((-32), s4, s2);
+  const double s7 = f[6];
   const double s8 = s7*s7;
-  const double s9 = s6*s8;
-  const double s10 = s0*s0;
-  const double s11 = s9*s10;
-  const double s12 = s3*s11;
-  const double s14 = s12*(-128);
-  return s14;
+  const double s10 = NT_FMAD(s0, s8, s6);
+  const double s12 = NT_FMAD(s0, s4, s2);
+  const double s14 = NT_FMAD(s4, s12, s0);
+  const double s16 = NT_FMAD(s8, s10, s14);
+  const double s17 = -64;
+  const double s20 = NT_FMAD(s4, s17, (64));
+  const double s22 = NT_FMAD(s8, s17, s20);
+  const double s23 = s7*s22;
+  const double s24 = f[0];
+  const double s26 = f[1];
+  const double s27 = s16*s26;
+  const double s28 = NT_FMAD(s23, s24, s27);
+  const double s31 = NT_FMAD(s8, (-96), s6);
+  const double s32 = s24*s24;
+  const double s34 = s26*s28;
+  const double s35 = NT_FMAD(s31, s32, s34);
+  const double s36 = 16;
+  const double s37 = f[3];
+  const double s38 = s2*s37;
+  const double s40 = NT_FMAD(s7, s36, s38);
+  const double s41 = f[5];
+  const double s43 = s3*s36;
+  const double s44 = NT_FMAD(s2, s41, s43);
+  const double s46 = NT_FMAD(s3, s44, s36);
+  const double s48 = NT_FMAD(s7, s40, s46);
+  const double s49 = f[2];
+  const double s51 = NT_FMAD(s35, s49, s48);
+  const double s52 = s17*s49;
+  const double s54 = NT_FMAD(s32, s52, s2);
+  const double s56 = NT_FMAD(s7, s54, s38);
+  const double s58 = s26*s51;
+  const double s59 = NT_FMAD(s24, s56, s58);
+  const double s60 = s0*s49;
+  const double s62 = NT_FMAD(s32, s60, s36);
+  const double s64 = s26*s59;
+  const double s65 = NT_FMAD(s32, s62, s64);
+  return s65;
 }
-static inline double tr66(const double *f) { return tr33(f); }
-static inline double tr67(const double *f) { return tr3(f); }
-static inline double tr68(const double *f) { return tr3(f); }
-static inline double tr69(const double *f) { return tr3(f); }
-static inline double tr70(const double *f) { return tr3(f); }
-static inline double tr71(const double *f) { return tr63(f); }
-static inline double tr72(const double *f) { return tr3(f); }
-static inline double tr73(const double *f) { return tr63(f); }
-static inline double tr74(const double *f) { return tr3(f); }
-static inline double tr75(const double *f) { return tr65(f); }
-static inline double tr76(const double *f) { return tr33(f); }
-static inline double tr77(const double *f) { return tr3(f); }
-static inline double tr78(const double *f) { return tr3(f); }
-static inline double tr79(const double *f) { return tr3(f); }
-static inline double tr80(const double *f) { return tr3(f); }
-static inline double tr81(const double *f) { return tr63(f); }
-static inline double tr82(const double *f) { return tr3(f); }
-static inline double tr83(const double *f) { return tr63(f); }
-static inline double tr84(const double *f) { return tr65(f); }
-static inline double tr85(const double *f) { return tr3(f); }
-static inline double tr86(const double *f) { return tr38(f); }
-static inline double tr87(const double *f) { return tr65(f); }
-static inline double tr88(const double *f) { return tr33(f); }
-static inline double tr89(const double *f) { return tr3(f); }
-static inline double tr90(const double *f) { return tr3(f); }
-static inline double tr91(const double *f) { return tr3(f); }
-static inline double tr92(const double *f) { return tr3(f); }
-static inline double tr93(const double *f) { return tr3(f); }
-static inline double tr94(const double *f) { return tr42(f); }
-static inline double tr95(const double *f) { return tr3(f); }
-static inline double tr96(const double *f) { return tr33(f); }
-static inline double tr97(const double *f) { return tr3(f); }
-static inline double tr98([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr113(const double *f) { return tr112(f); }
+template <int = 0> static inline double tr114(const double *f) { return tr74(f); }
+template <int = 0> static inline nt_zero_t tr115(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr116(const double *f) { return tr112(f); }
+template <int = 0> static inline double tr117(const double *f) { return tr74(f); }
+template <int = 0> static inline nt_zero_t tr118(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr119([[maybe_unused]] const double *f) {
   const double s0 = f[3];
   const double s1 = s0*s0;
-  const double s2 = f[2];
-  const double s3 = s2*s2;
-  const double s4 = s1*s3;
-  const double s6 = s4*(128);
-  return s6;
+  const double s2 = -0.25;
+  const double s3 = s1+s2;
+  const double s4 = f[4];
+  const double s5 = s4*s4;
+  const double s6 = -0.75;
+  const double s8 = NT_FMAD(s5, s6, s3);
+  const double s9 = f[6];
+  const double s10 = s9*s9;
+  const double s12 = NT_FMAD(s2, s10, s8);
+  const double s13 = f[5];
+  const double s14 = s4*s13;
+  const double s15 = s0*s14;
+  const double s16 = s9*s12;
+  const double s17 = 0.5;
+  const double s19 = NT_FMAD(s16, s17, s15);
+  const double s20 = -0.66666666666666663;
+  const double s21 = s5+s20;
+  const double s22 = s5*s21;
+  const double s25 = NT_FMAD(s22, (0.75), s3);
+  const double s27 = -0.5;
+  const double s28 = s25*s27;
+  const double s29 = NT_FMAD(s9, s19, s28);
+  const double s32 = NT_FMAD(s10, (-0.375), s8);
+  const double s33 = s9*s32;
+  const double s34 = 0.66666666666666663;
+  const double s36 = NT_FMAD(s33, s34, s15);
+  const double s37 = f[0];
+  const double s39 = f[1];
+  const double s40 = s29*s39;
+  const double s41 = 0.33333333333333331;
+  const double s42 = s40*s41;
+  const double s43 = NT_FMAD(s36, s37, s42);
+  const double s44 = s0*s13;
+  const double s45 = s4*s37;
+  const double s46 = s39*s44;
+  const double s48 = NT_FMAD(s6, s45, s46);
+  const double s50 = s17*s37;
+  const double s51 = NT_FMAD(s4, s48, s50);
+  const double s53 = -1;
+  const double s55 = NT_FMAD(s4, s51, -s46);
+  const double s56 = s3*s37;
+  const double s59 = NT_FMAD(s4, s55, -s56);
+  const double s61 = s41*s59;
+  const double s62 = NT_FMAD(s9, s43, s61);
+  const double s63 = s1+s6;
+  const double s64 = 0.25;
+  const double s66 = NT_FMAD(s5, s64, s63);
+  const double s69 = NT_FMAD(s5, s66, -s63);
+  const double s71 = s39*s69;
+  const double s72 = s27*s71;
+  const double s73 = NT_FMAD(s15, s37, s72);
+  const double s74 = s37*s44;
+  const double s77 = NT_FMAD(s4, s73, -s74);
+  const double s80 = s39*(0.125);
+  const double s81 = NT_FMAD(s4, s77, s80);
+  const double s83 = s41*s81;
+  const double s84 = NT_FMAD(s9, s62, s83);
+  const double s85 = -0.625;
+  const double s87 = NT_FMAD(s10, s85, s8);
+  [[maybe_unused]] const double s89 = 1;
+  const double s90 = NT_FMAD(s9, s87, s15);
+  const double s93 = s25*(-0.16666666666666666);
+  const double s94 = NT_FMAD(s9, s90, s93);
+  const double s95 = s37*s37;
+  const double s97 = s39*s84;
+  const double s98 = NT_FMAD(s94, s95, s97);
+  const double s100 = NT_FMAD(s9, s17, s0);
+  const double s101 = s4+s13;
+  const double s102 = s4*s101;
+  const double s104 = NT_FMAD(s9, s100, s102);
+  const double s105 = s5+s53;
+  const double s107 = s9*s104;
+  const double s108 = NT_FMAD(s0, s105, s107);
+  const double s110 = NT_FMAD(s4, s17, s13);
+  const double s113 = NT_FMAD(s5, s110, -s13);
+  const double s115 = NT_FMAD(s4, s113, s27);
+  const double s117 = NT_FMAD(s9, s108, s115);
+  const double s118 = f[2];
+  const double s121 = s117*(0.083333333333333329);
+  const double s122 = NT_FMAD(s98, s118, s121);
+  const double s125 = NT_FMAD(s8, (-0.80000000000000004), s10);
+  const double s126 = s118*s125;
+  const double s128 = NT_FMAD(s9, s34, s0);
+  const double s130 = s34*s102;
+  const double s131 = NT_FMAD(s9, s128, s130);
+  const double s134 = s131*(-0.29999999999999999);
+  const double s135 = NT_FMAD(s95, s126, s134);
+  const double s136 = s13*s118;
+  const double s138 = s4*s64;
+  const double s139 = NT_FMAD(s95, s136, s138);
+  const double s141 = NT_FMAD(s4, s139, s2);
+  const double s142 = s0*s141;
+  const double s144 = -0.40000000000000002;
+  const double s145 = s142*s144;
+  const double s146 = NT_FMAD(s9, s135, s145);
+  const double s147 = s37*s146;
+  const double s150 = s147*(-0.83333333333333337);
+  const double s151 = NT_FMAD(s39, s122, s150);
+  const double s154 = NT_FMAD(s8, (-0.26666666666666666), s10);
+  const double s155 = s118*s154;
+  const double s156 = s0+s9;
+  const double s158 = s41*s102;
+  const double s159 = NT_FMAD(s9, s156, s158);
+  const double s161 = s144*s159;
+  const double s162 = NT_FMAD(s95, s155, s161);
+  const double s163 = s95*s162;
+  const double s165 = s85*s163;
+  const double s166 = NT_FMAD(s39, s151, s165);
+  const double s167 = s95*s118;
+  const double s168 = s20+s167;
+  const double s171 = s0*(-0.33333333333333331);
+  const double s172 = NT_FMAD(s9, s168, s171);
+  const double s173 = s37*s95;
+  const double s174 = s172*s173;
+  const double s176 = s2*s174;
+  const double s177 = NT_FMAD(s39, s166, s176);
+  const double s178 = s53+s167;
+  const double s179 = s37*s173;
+  const double s180 = s178*s179;
+  const double s183 = s180*(-0.041666666666666664);
+  const double s184 = NT_FMAD(s39, s177, s183);
+  const double s186 = s184*(-384);
+  return s186;
 }
-static inline double tr99([[maybe_unused]] const double *f) {
-  const double s0 = f[2];
-  const double s1 = f[1];
-  const double s3 = f[0];
-  const double s5 = s3*(0.5);
-  const double s6 = NT_FMAD(s0, s1, s5);
-  const double s7 = f[3];
+template <int = 0> static inline double tr120([[maybe_unused]] const double *f) {
+  const double s0 = -32;
+  const double s2 = 64;
+  const double s3 = f[4];
+  const double s4 = s3*s3;
+  const double s6 = NT_FMAD((-64), s4, s2);
+  const double s7 = f[6];
   const double s8 = s7*s7;
-  const double s9 = s6*s8;
-  const double s10 = s0*s0;
-  const double s11 = s9*s10;
-  const double s12 = s3*s11;
-  const double s14 = s12*(128);
-  return s14;
+  const double s10 = NT_FMAD(s0, s8, s6);
+  const double s12 = NT_FMAD(s0, s4, s2);
+  const double s14 = NT_FMAD(s4, s12, s0);
+  const double s16 = NT_FMAD(s8, s10, s14);
+  const double s17 = -128;
+  const double s20 = NT_FMAD(s4, s17, (128));
+  const double s22 = NT_FMAD(s8, s17, s20);
+  const double s23 = s7*s22;
+  const double s24 = f[0];
+  const double s26 = f[1];
+  const double s27 = s16*s26;
+  const double s28 = NT_FMAD(s23, s24, s27);
+  const double s31 = NT_FMAD(s8, (-192), s6);
+  const double s32 = s24*s24;
+  const double s34 = s26*s28;
+  const double s35 = NT_FMAD(s31, s32, s34);
+  const double s36 = 32;
+  const double s37 = f[3];
+  const double s38 = s2*s37;
+  const double s40 = NT_FMAD(s7, s36, s38);
+  const double s41 = f[5];
+  const double s43 = s3*s36;
+  const double s44 = NT_FMAD(s2, s41, s43);
+  const double s46 = NT_FMAD(s3, s44, s36);
+  const double s48 = NT_FMAD(s7, s40, s46);
+  const double s49 = f[2];
+  const double s51 = NT_FMAD(s35, s49, s48);
+  const double s52 = s17*s49;
+  const double s54 = NT_FMAD(s32, s52, s2);
+  const double s56 = NT_FMAD(s7, s54, s38);
+  const double s58 = s26*s51;
+  const double s59 = NT_FMAD(s24, s56, s58);
+  const double s60 = s0*s49;
+  const double s62 = NT_FMAD(s32, s60, s36);
+  const double s64 = s26*s59;
+  const double s65 = NT_FMAD(s32, s62, s64);
+  return s65;
 }
-static inline double tr100(const double *f) { return tr33(f); }
-static inline double tr101(const double *f) { return tr65(f); }
-static inline double tr102(const double *f) { return tr3(f); }
-static inline double tr103(const double *f) { return tr3(f); }
-static inline double tr104(const double *f) { return tr3(f); }
-static inline double tr105(const double *f) { return tr3(f); }
-static inline double tr106(const double *f) { return tr3(f); }
-static inline double tr107(const double *f) { return tr42(f); }
-static inline double tr108(const double *f) { return tr3(f); }
-static inline double tr109(const double *f) { return tr3(f); }
-static inline double tr110(const double *f) { return tr98(f); }
-static inline double tr111(const double *f) { return tr33(f); }
-static inline double tr112(const double *f) { return tr65(f); }
-static inline double tr113(const double *f) { return tr3(f); }
-static inline double tr114(const double *f) { return tr3(f); }
-static inline double tr115(const double *f) { return tr3(f); }
-static inline double tr116(const double *f) { return tr3(f); }
-static inline double tr117(const double *f) { return tr3(f); }
-static inline double tr118(const double *f) { return tr3(f); }
-static inline double tr119(const double *f) { return tr3(f); }
-static inline double tr120([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr121(const double *f) { return tr120(f); }
+template <int = 0> static inline nt_zero_t tr122(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr123(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr124([[maybe_unused]] const double *f) {
   const double s0 = f[3];
-  const double s1 = s0*s0;
-  const double s2 = f[2];
-  const double s3 = s2*s2;
-  const double s4 = s1*s3;
-  const double s5 = f[0];
-  const double s6 = s5*s5;
-  const double s7 = s4*s6;
-  const double s9 = s7*(128);
-  return s9;
+  const double s2 = -1;
+  const double s3 = NT_FMAD(s0, s0, s2);
+  const double s4 = f[5];
+  const double s5 = f[4];
+  const double s6 = s4*s5;
+  const double s7 = s0*s6;
+  const double s8 = f[6];
+  const double s9 = s3*s8;
+  const double s10 = 0.5;
+  const double s12 = NT_FMAD(s9, s10, s7);
+  const double s13 = s5*s5;
+  [[maybe_unused]] const double s14 = 1;
+  const double s15 = s3+s13;
+  const double s17 = -0.5;
+  const double s18 = s15*s17;
+  const double s19 = NT_FMAD(s8, s12, s18);
+  const double s20 = 0.66666666666666663;
+  const double s22 = NT_FMAD(s9, s20, s7);
+  const double s23 = f[0];
+  const double s25 = f[1];
+  const double s26 = s19*s25;
+  const double s27 = 0.33333333333333331;
+  const double s28 = s26*s27;
+  const double s29 = NT_FMAD(s22, s23, s28);
+  const double s30 = s2+s13;
+  const double s31 = s4*s30;
+  const double s32 = s5*s31;
+  const double s33 = s0*s23;
+  const double s36 = NT_FMAD(s25, s32, -s33);
+  const double s37 = s23*s30;
+  const double s40 = NT_FMAD(s0, s36, -s37);
+  const double s42 = s27*s40;
+  const double s43 = NT_FMAD(s8, s29, s42);
+  const double s44 = s0*s30;
+  const double s46 = s25*s44;
+  const double s47 = s17*s46;
+  const double s48 = NT_FMAD(s6, s23, s47);
+  const double s49 = s4*s23;
+  const double s52 = NT_FMAD(s5, s48, -s49);
+  const double s53 = s5*s52;
+  const double s54 = s0*s53;
+  const double s56 = s27*s54;
+  const double s57 = NT_FMAD(s8, s43, s56);
+  const double s58 = s7+s9;
+  const double s61 = s15*(-0.16666666666666666);
+  const double s62 = NT_FMAD(s8, s58, s61);
+  const double s63 = s23*s23;
+  const double s65 = s25*s57;
+  const double s66 = NT_FMAD(s62, s63, s65);
+  const double s68 = NT_FMAD(s7, s10, s9);
+  const double s69 = s23*s63;
+  const double s70 = s68*s69;
+  const double s72 = s20*s70;
+  const double s73 = NT_FMAD(s25, s66, s72);
+  const double s74 = s23*s69;
+  const double s75 = s3*s74;
+  const double s78 = s75*(0.16666666666666666);
+  const double s79 = NT_FMAD(s25, s73, s78);
+  const double s80 = f[2];
+  const double s81 = s79*s80;
+  const double s82 = s25*s25;
+  const double s83 = s81*s82;
+  const double s85 = s83*(-384);
+  return s85;
 }
-static inline double tr121(const double *f) { return tr3(f); }
-static inline double tr122(const double *f) { return tr3(f); }
-static inline double tr123(const double *f) { return tr3(f); }
-static inline double tr124(const double *f) { return tr65(f); }
-static inline double tr125([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr125([[maybe_unused]] const double *f) {
   return (4);
 }
-static inline double tr126(const double *f) { return tr125(f); }
-static inline double tr127(const double *f) { return tr125(f); }
-static inline double tr128(const double *f) { return tr125(f); }
-static inline double tr129(const double *f) { return tr125(f); }
-static inline double tr130(const double *f) { return tr125(f); }
-static inline double tr131(const double *f) { return tr125(f); }
-static inline double tr132(const double *f) { return tr125(f); }
-static inline double tr133(const double *f) { return tr125(f); }
-static inline double tr134(const double *f) { return tr125(f); }
-static inline double tr135(const double *f) { return tr125(f); }
-static inline double tr136(const double *f) { return tr125(f); }
-static inline double tr137(const double *f) { return tr125(f); }
-static inline double tr138(const double *f) { return tr125(f); }
-static inline double tr139(const double *f) { return tr125(f); }
-static inline double tr140(const double *f) { return tr125(f); }
-static inline double tr141(const double *f) { return tr125(f); }
-static inline double tr142(const double *f) { return tr125(f); }
-static inline double tr143(const double *f) { return tr125(f); }
-static inline double tr144(const double *f) { return tr125(f); }
-static inline double tr145(const double *f) { return tr125(f); }
-static inline double tr146(const double *f) { return tr125(f); }
-static inline double tr147(const double *f) { return tr125(f); }
-static inline double tr148(const double *f) { return tr125(f); }
-static inline double tr149(const double *f) { return tr125(f); }
-static inline double tr150(const double *f) { return tr125(f); }
-static inline double tr151(const double *f) { return tr125(f); }
-static inline double tr152(const double *f) { return tr125(f); }
-static inline double tr153(const double *f) { return tr125(f); }
-static inline double tr154(const double *f) { return tr125(f); }
-static inline double tr155(const double *f) { return tr125(f); }
-static inline double tr156(const double *f) { return tr125(f); }
-static inline double tr157(const double *f) { return tr125(f); }
-static inline double tr158(const double *f) { return tr125(f); }
-static inline double tr159(const double *f) { return tr125(f); }
-static inline double tr160(const double *f) { return tr125(f); }
-static inline double tr161(const double *f) { return tr125(f); }
-static inline double tr162(const double *f) { return tr125(f); }
-static inline double tr163(const double *f) { return tr125(f); }
-static inline double tr164(const double *f) { return tr125(f); }
-static inline double tr165(const double *f) { return tr125(f); }
-static inline double tr166(const double *f) { return tr125(f); }
-static inline double tr167(const double *f) { return tr125(f); }
-static inline double tr168(const double *f) { return tr125(f); }
-static inline double tr169(const double *f) { return tr125(f); }
-static inline double tr170(const double *f) { return tr125(f); }
-static inline double tr171([[maybe_unused]] const double *f) {
-  const double s0 = f[3];
-  const double s1 = s0*s0;
-  const double s2 = f[2];
-  const double s3 = s2*s2;
-  const double s4 = s1*s3;
-  const double s5 = f[0];
-  const double s6 = s5*s5;
-  const double s7 = s4*s6;
-  const double s9 = s7*(-16);
-  return s9;
+template <int = 0> static inline double tr126(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr127(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr128(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr129(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr130(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr131(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr132(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr133(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr134(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr135(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr136(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr137(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr138(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr139(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr140(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr141(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr142(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr143(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr144(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr145(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr146(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr147(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr148(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr149(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr150(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr151(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr152(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr153(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr154(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr155(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr156(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr157(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr158(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr159(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr160(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr161(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr162(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr163(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr164(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr165(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr166(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr167(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr168(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr169(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr170(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr171(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr172([[maybe_unused]] const double *f) {
+  const double s2 = 2;
+  const double s3 = f[4];
+  const double s4 = s3*s3;
+  const double s6 = NT_FMAD((-2), s4, s2);
+  const double s7 = f[6];
+  const double s8 = s7*s7;
+  const double s10 = s6-s8;
+  const double s12 = s2-s4;
+  const double s14 = NT_FMAD(s4, s12, (-1));
+  const double s16 = NT_FMAD(s8, s10, s14);
+  const double s17 = -4;
+  const double s20 = NT_FMAD(s4, s17, (4));
+  const double s22 = NT_FMAD(s8, s17, s20);
+  const double s23 = s7*s22;
+  const double s24 = f[0];
+  const double s26 = f[1];
+  const double s27 = s16*s26;
+  const double s28 = NT_FMAD(s23, s24, s27);
+  const double s31 = NT_FMAD(s8, (-6), s6);
+  const double s32 = s24*s24;
+  const double s34 = s26*s28;
+  const double s35 = NT_FMAD(s31, s32, s34);
+  const double s36 = s7*s17;
+  const double s37 = s24*s32;
+  const double s39 = s26*s35;
+  const double s40 = NT_FMAD(s36, s37, s39);
+  const double s41 = s24*s37;
+  const double s44 = NT_FMAD(s26, s40, -s41);
+  const double s45 = f[2];
+  const double s46 = s44*s45;
+  return s46;
 }
-static inline double tr172([[maybe_unused]] const double *f) {
-  const double s0 = f[3];
-  const double s1 = s0*s0;
-  const double s2 = f[2];
-  const double s3 = s2*s2;
-  const double s4 = s1*s3;
-  const double s6 = s4*(-4);
-  return s6;
-}
-static inline double tr173(const double *f) { return tr3(f); }
-static inline double tr174(const double *f) { return tr3(f); }
-static inline double tr175(const double *f) { return tr171(f); }
-static inline double tr176(const double *f) { return tr3(f); }
-static inline double tr177([[maybe_unused]] const double *f) {
-  const double s0 = f[2];
+template <int = 0> static inline nt_zero_t tr173(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr174(const double *f) { return tr172(f); }
+template <int = 0> static inline nt_zero_t tr175(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr176(const double *f) { return tr172(f); }
+template <int = 0> static inline double tr177([[maybe_unused]] const double *f) {
+  const double s0 = f[6];
   const double s1 = f[1];
+  const double s2 = s0*s1;
   const double s3 = f[0];
-  const double s5 = s3*(0.5);
-  const double s6 = NT_FMAD(s0, s1, s5);
-  const double s7 = s3*s6;
-  const double s9 = s7*(-8);
-  return s9;
-}
-static inline double tr178(const double *f) { return tr3(f); }
-static inline double tr179([[maybe_unused]] const double *f) {
-  const double s0 = f[1];
-  const double s2 = f[3];
-  const double s3 = s2*s2;
   [[maybe_unused]] const double s4 = 1;
-  const double s5 = NT_FMAD(s0, s0, s3);
-  const double s6 = f[0];
-  const double s8 = f[2];
-  const double s9 = s5*s8;
-  const double s10 = NT_FMAD(s0, s6, s9);
-  const double s11 = s6*s6;
-  const double s14 = s11*(0.25);
-  const double s15 = NT_FMAD(s8, s10, s14);
-  const double s17 = s15*(-16);
-  return s17;
+  const double s5 = s2+s3;
+  const double s6 = f[4];
+  const double s7 = f[3];
+  const double s8 = s6*s7;
+  const double s9 = s1*s8;
+  const double s10 = f[5];
+  const double s13 = s9*(-0.5);
+  const double s14 = NT_FMAD(s5, s10, s13);
+  const double s15 = 0.5;
+  const double s17 = NT_FMAD(s2, s15, s3);
+  const double s18 = s0*s17;
+  const double s20 = s6*s14;
+  const double s21 = NT_FMAD(s7, s18, s20);
+  const double s25 = NT_FMAD(s7, s21, -s18);
+  const double s27 = NT_FMAD(s7, s7, (-1));
+  const double s28 = s3*s3;
+  const double s29 = s27*s28;
+  const double s31 = s15*s29;
+  const double s32 = NT_FMAD(s1, s25, s31);
+  const double s33 = s1*s1;
+  const double s34 = s32*s33;
+  const double s36 = s34*(32);
+  return s36;
 }
-static inline double tr180(const double *f) { return tr3(f); }
-static inline double tr181(const double *f) { return tr179(f); }
-static inline double tr182([[maybe_unused]] const double *f) {
-  const double s0 = f[2];
-  const double s1 = f[0];
-  const double s2 = f[1];
-  [[maybe_unused]] const double s4 = 1;
-  const double s5 = NT_FMAD(s0, s2, s1);
-  const double s6 = s0*s5;
-  const double s7 = s1*s1;
-  const double s10 = s7*(0.25);
-  const double s11 = NT_FMAD(s2, s6, s10);
-  const double s13 = s11*(-4);
-  return s13;
+template <int = 0> static inline double tr178(const double *f) { return tr172(f); }
+template <int = 0> static inline double tr179([[maybe_unused]] const double *f) {
+  const double s0 = f[4];
+  const double s1 = f[5];
+  const double s2 = 0.5;
+  const double s4 = NT_FMAD(s0, s2, s1);
+  const double s5 = f[6];
+  const double s6 = f[3];
+  const double s8 = NT_FMAD(s2, s5, s6);
+  const double s10 = NT_FMAD(s5, s8, s2);
+  [[maybe_unused]] const double s12 = 1;
+  const double s13 = NT_FMAD(s0, s4, s10);
+  const double s14 = s5+s6;
+  const double s15 = f[0];
+  const double s17 = f[1];
+  const double s18 = s13*s17;
+  const double s19 = NT_FMAD(s14, s15, s18);
+  const double s20 = s15*s15;
+  const double s22 = s2*s20;
+  const double s23 = NT_FMAD(s17, s19, s22);
+  const double s25 = s23*(-8);
+  return s25;
 }
-static inline double tr183(const double *f) { return tr125(f); }
-static inline double tr184(const double *f) { return tr3(f); }
-static inline double tr185(const double *f) { return tr3(f); }
-static inline double tr186(const double *f) { return tr3(f); }
-static inline double tr187(const double *f) { return tr125(f); }
-static inline double tr188(const double *f) { return tr182(f); }
-static inline double tr189(const double *f) { return tr3(f); }
-static inline double tr190(const double *f) { return tr182(f); }
-static inline double tr191(const double *f) { return tr177(f); }
-static inline double tr192(const double *f) { return tr3(f); }
-static inline double tr193(const double *f) { return tr179(f); }
-static inline double tr194(const double *f) { return tr3(f); }
-static inline double tr195(const double *f) { return tr179(f); }
-static inline double tr196(const double *f) { return tr182(f); }
-static inline double tr197(const double *f) { return tr3(f); }
-static inline double tr198(const double *f) { return tr3(f); }
-static inline double tr199(const double *f) { return tr171(f); }
-static inline double tr200(const double *f) { return tr3(f); }
-static inline double tr201(const double *f) { return tr3(f); }
-static inline double tr202(const double *f) { return tr182(f); }
-static inline double tr203(const double *f) { return tr171(f); }
-static inline double tr204(const double *f) { return tr182(f); }
-static inline double tr205(const double *f) { return tr125(f); }
-static inline double tr206(const double *f) { return tr172(f); }
-static inline double tr207(const double *f) { return tr3(f); }
-static inline double tr208(const double *f) { return tr172(f); }
-static inline double tr209(const double *f) { return tr125(f); }
-static inline double tr210(const double *f) { return tr3(f); }
-static inline double tr211(const double *f) { return tr3(f); }
-static inline double tr212(const double *f) { return tr3(f); }
-static inline double tr213(const double *f) { return tr125(f); }
-static inline double tr214(const double *f) { return tr172(f); }
-static inline double tr215(const double *f) { return tr3(f); }
-static inline double tr216(const double *f) { return tr172(f); }
-static inline double tr217(const double *f) { return tr125(f); }
-static inline double tr218(const double *f) { return tr3(f); }
-static inline double tr219(const double *f) { return tr3(f); }
-static inline double tr220(const double *f) { return tr3(f); }
-static inline double tr221(const double *f) { return tr125(f); }
-static inline double tr222(const double *f) { return tr172(f); }
-static inline double tr223(const double *f) { return tr3(f); }
-static inline double tr224(const double *f) { return tr172(f); }
-static inline double tr225(const double *f) { return tr3(f); }
-static inline double tr226(const double *f) { return tr172(f); }
-static inline double tr227(const double *f) { return tr171(f); }
-static inline double tr228(const double *f) { return tr172(f); }
-static inline double tr229(const double *f) { return tr125(f); }
-static inline double tr230(const double *f) { return tr3(f); }
-static inline double tr231(const double *f) { return tr3(f); }
-static inline double tr232(const double *f) { return tr3(f); }
-static inline double tr233(const double *f) { return tr3(f); }
-static inline double tr234(const double *f) { return tr3(f); }
-static inline double tr235(const double *f) { return tr171(f); }
-static inline double tr236(const double *f) { return tr3(f); }
-static inline double tr237([[maybe_unused]] const double *f) {
-  const double s0 = f[0];
-  const double s1 = s0*s0;
-  const double s3 = s1*(4);
-  return s3;
+template <int = 0> static inline double tr180(const double *f) { return tr172(f); }
+template <int = 0> static inline double tr181(const double *f) { return tr179(f); }
+template <int = 0> static inline double tr182(const double *f) { return tr172(f); }
+template <int = 0> static inline double tr183(const double *f) { return tr125(f); }
+template <int = 0> static inline nt_zero_t tr184(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr185(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr186(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr187(const double *f) { return tr125(f); }
+template <int = 0> static inline nt_zero_t tr188(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr189(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr190(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr191(const double *f) { return tr125(f); }
+template <int = 0> static inline nt_zero_t tr192(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr193(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr194(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr195(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr196(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr197(const double *f) { return tr177(f); }
+template <int = 0> static inline nt_zero_t tr198(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr199([[maybe_unused]] const double *f) {
+  const double s0 = f[6];
+  const double s3 = NT_FMAD(s0, s0, (-1));
+  const double s4 = f[4];
+  [[maybe_unused]] const double s6 = 1;
+  const double s7 = NT_FMAD(s4, s4, s3);
+  const double s8 = f[0];
+  const double s10 = f[1];
+  const double s11 = s7*s10;
+  const double s12 = 0.5;
+  const double s13 = s11*s12;
+  const double s14 = NT_FMAD(s0, s8, s13);
+  const double s15 = s8*s8;
+  const double s17 = s12*s15;
+  const double s18 = NT_FMAD(s10, s14, s17);
+  const double s20 = s18*(8);
+  return s20;
 }
-static inline double tr238(const double *f) { return tr172(f); }
-static inline double tr239(const double *f) { return tr177(f); }
-static inline double tr240(const double *f) { return tr172(f); }
-static inline double tr241([[maybe_unused]] const double *f) {
-  const double s0 = f[2];
-  const double s1 = f[1];
-  const double s3 = f[0];
-  const double s5 = s3*(0.5);
-  const double s6 = NT_FMAD(s0, s1, s5);
-  const double s7 = s3*s6;
-  const double s9 = s7*(8);
-  return s9;
+template <int = 0> static inline nt_zero_t tr200(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr201(const double *f) { return tr199(f); }
+template <int = 0> static inline nt_zero_t tr202(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr203(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr204(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr205(const double *f) { return tr177(f); }
+template <int = 0> static inline nt_zero_t tr206(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr207(const double *f) { return tr125(f); }
+template <int = 0> static inline nt_zero_t tr208(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr209(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr210(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr211(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr212(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr213(const double *f) { return tr177(f); }
+template <int = 0> static inline nt_zero_t tr214(const double *f) { return tr3(f); }
+template <int = 0> static inline nt_zero_t tr215(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr216([[maybe_unused]] const double *f) {
+  const double s2 = -2;
+  const double s3 = f[4];
+  const double s4 = s3*s3;
+  const double s6 = NT_FMAD((2), s4, s2);
+  const double s7 = f[6];
+  const double s8 = s7*s7;
+  const double s9 = s6+s8;
+  const double s10 = s2+s4;
+  const double s12 = NT_FMAD(s4, s10, (1));
+  const double s14 = NT_FMAD(s8, s9, s12);
+  const double s15 = 4;
+  const double s18 = NT_FMAD(s4, s15, (-4));
+  const double s20 = NT_FMAD(s8, s15, s18);
+  const double s21 = s7*s20;
+  const double s22 = f[0];
+  const double s24 = f[1];
+  const double s25 = s14*s24;
+  const double s26 = NT_FMAD(s21, s22, s25);
+  const double s29 = NT_FMAD(s8, (6), s6);
+  const double s30 = s22*s22;
+  const double s32 = s24*s26;
+  const double s33 = NT_FMAD(s29, s30, s32);
+  const double s34 = -1;
+  const double s35 = f[3];
+  const double s36 = s2*s35;
+  const double s38 = s36-s7;
+  const double s39 = f[5];
+  const double s42 = NT_FMAD(s2, s39, -s3);
+  const double s44 = NT_FMAD(s3, s42, s34);
+  const double s46 = NT_FMAD(s7, s38, s44);
+  const double s47 = f[2];
+  const double s49 = NT_FMAD(s33, s47, s46);
+  const double s50 = s15*s47;
+  const double s52 = NT_FMAD(s30, s50, s2);
+  const double s54 = NT_FMAD(s7, s52, s36);
+  const double s56 = s24*s49;
+  const double s57 = NT_FMAD(s22, s54, s56);
+  const double s59 = NT_FMAD(s30, s47, s34);
+  const double s61 = s24*s57;
+  const double s62 = NT_FMAD(s30, s59, s61);
+  return s62;
 }
-static inline double tr242(const double *f) { return tr172(f); }
-static inline double tr243(const double *f) { return tr179(f); }
-static inline double tr244(const double *f) { return tr172(f); }
-static inline double tr245(const double *f) { return tr241(f); }
-static inline double tr246(const double *f) { return tr3(f); }
-static inline double tr247(const double *f) { return tr179(f); }
-static inline double tr248(const double *f) { return tr3(f); }
-static inline double tr249(const double *f) { return tr237(f); }
-static inline double tr250(const double *f) { return tr172(f); }
-static inline double tr251(const double *f) { return tr177(f); }
-static inline double tr252(const double *f) { return tr172(f); }
-static inline double tr253(const double *f) { return tr241(f); }
-static inline double tr254(const double *f) { return tr172(f); }
-static inline double tr255(const double *f) { return tr179(f); }
-static inline double tr256(const double *f) { return tr172(f); }
-static inline double tr257(const double *f) { return tr241(f); }
-static inline double tr258(const double *f) { return tr3(f); }
-static inline double tr259(const double *f) { return tr179(f); }
-static inline double tr260(const double *f) { return tr3(f); }
-static inline double tr261(const double *f) { return tr3(f); }
-static inline double tr262(const double *f) { return tr172(f); }
+template <int = 0> static inline double tr217(const double *f) { return tr177(f); }
+template <int = 0> static inline double tr218(const double *f) { return tr216(f); }
+template <int = 0> static inline double tr219([[maybe_unused]] const double *f) {
+  const double s0 = f[6];
+  const double s3 = NT_FMAD(s0, s0, (-1));
+  const double s4 = f[4];
+  [[maybe_unused]] const double s6 = 1;
+  const double s7 = NT_FMAD(s4, s4, s3);
+  const double s8 = f[0];
+  const double s10 = f[1];
+  const double s11 = s7*s10;
+  const double s12 = 0.5;
+  const double s13 = s11*s12;
+  const double s14 = NT_FMAD(s0, s8, s13);
+  const double s15 = s8*s8;
+  const double s17 = s12*s15;
+  const double s18 = NT_FMAD(s10, s14, s17);
+  const double s20 = s18*(-8);
+  return s20;
+}
+template <int = 0> static inline nt_zero_t tr220(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr221(const double *f) { return tr219(f); }
+template <int = 0> static inline nt_zero_t tr222(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr223(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr224(const double *f) { return tr216(f); }
+template <int = 0> static inline nt_zero_t tr225(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr226(const double *f) { return tr216(f); }
+template <int = 0> static inline double tr227(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr228(const double *f) { return tr216(f); }
+template <int = 0> static inline nt_zero_t tr229(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr230(const double *f) { return tr216(f); }
+template <int = 0> static inline double tr231([[maybe_unused]] const double *f) {
+  const double s0 = f[4];
+  const double s1 = f[5];
+  const double s2 = -0.5;
+  const double s4 = NT_FMAD(s0, s2, s1);
+  const double s5 = f[6];
+  const double s6 = f[3];
+  const double s8 = NT_FMAD(s2, s5, s6);
+  const double s10 = NT_FMAD(s5, s8, s2);
+  [[maybe_unused]] const double s12 = 1;
+  const double s13 = NT_FMAD(s0, s4, s10);
+  [[maybe_unused]] const double s14 = -1;
+  const double s16 = s6-s5;
+  const double s17 = f[0];
+  const double s19 = f[1];
+  const double s20 = s13*s19;
+  const double s21 = NT_FMAD(s16, s17, s20);
+  const double s22 = s17*s17;
+  const double s24 = s2*s22;
+  const double s25 = NT_FMAD(s19, s21, s24);
+  const double s27 = s25*(-8);
+  return s27;
+}
+template <int = 0> static inline double tr232(const double *f) { return tr216(f); }
+template <int = 0> static inline double tr233(const double *f) { return tr125(f); }
+template <int = 0> static inline double tr234(const double *f) { return tr216(f); }
+template <int = 0> static inline nt_zero_t tr235(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr236(const double *f) { return tr216(f); }
+template <int = 0> static inline nt_zero_t tr237(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr238(const double *f) { return tr216(f); }
+template <int = 0> static inline double tr239(const double *f) { return tr177(f); }
+template <int = 0> static inline double tr240(const double *f) { return tr216(f); }
+template <int = 0> static inline double tr241(const double *f) { return tr231(f); }
+template <int = 0> static inline double tr242(const double *f) { return tr216(f); }
+template <int = 0> static inline double tr243(const double *f) { return tr219(f); }
+template <int = 0> static inline double tr244(const double *f) { return tr216(f); }
+template <int = 0> static inline double tr245(const double *f) { return tr179(f); }
+template <int = 0> static inline nt_zero_t tr246(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr247(const double *f) { return tr219(f); }
+template <int = 0> static inline double tr248(const double *f) { return tr216(f); }
+template <int = 0> static inline double tr249(const double *f) { return tr179(f); }
+template <int = 0> static inline nt_zero_t tr250(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr251(const double *f) { return tr179(f); }
+template <int = 0> static inline nt_zero_t tr252(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr253(const double *f) { return tr179(f); }
+template <int = 0> static inline nt_zero_t tr254(const double *f) { return tr3(f); }
+template <int = 0> static inline double tr255(const double *f) { return tr199(f); }
+template <int = 0> static inline double tr256(const double *f) { return tr216(f); }
+template <int = 0> static inline double tr257(const double *f) { return tr179(f); }
+template <int = 0> static inline double tr258(const double *f) { return tr216(f); }
+template <int = 0> static inline double tr259(const double *f) { return tr199(f); }
+template <int = 0> static inline double tr260(const double *f) { return tr216(f); }
+template <int = 0> static inline double tr261(const double *f) { return tr179(f); }
+template <int = 0> static inline double tr262(const double *f) { return tr216(f); }
 }} // namespace numtracer_kernels::ortho12

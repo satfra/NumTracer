@@ -10,164 +10,221 @@
 #define NT_FMAD(a, b, c) fma(a, b, c)
 #endif
 #endif
+#ifndef NUMTRACER_NT_ZERO_T
+#define NUMTRACER_NT_ZERO_T
+#include <type_traits>
+// nt_zero_t: the value of a trace that is identically zero. Arithmetic with it folds at compile time
+// (x * 0 -> 0, x + 0 -> x, fma(a, 0, c) -> c), so the term it multiplies is dropped together with every
+// dressing lookup only that term reads; where a number is required it converts to 0.
+#if defined(__CUDACC__) || defined(__HIPCC__)
+#define NUMTRACER_ZERO_FN __host__ __device__ constexpr
+#else
+#define NUMTRACER_ZERO_FN constexpr
+#endif
+namespace numtracer::zero_trace
+{
+  struct nt_zero_t {
+    NUMTRACER_ZERO_FN operator double() const { return 0.; }
+    NUMTRACER_ZERO_FN nt_zero_t real() const { return {}; }
+    NUMTRACER_ZERO_FN nt_zero_t imag() const { return {}; }
+  };
+  NUMTRACER_ZERO_FN nt_zero_t operator+(nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator-(nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator+(nt_zero_t, nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator-(nt_zero_t, nt_zero_t) { return {}; }
+  NUMTRACER_ZERO_FN nt_zero_t operator*(nt_zero_t, nt_zero_t) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN T operator+(const T &a, nt_zero_t) { return a; }
+  template <class T> NUMTRACER_ZERO_FN T operator+(nt_zero_t, const T &a) { return a; }
+  template <class T> NUMTRACER_ZERO_FN T operator-(const T &a, nt_zero_t) { return a; }
+  template <class T> NUMTRACER_ZERO_FN auto operator-(nt_zero_t, const T &a) { return -a; }
+  template <class T> NUMTRACER_ZERO_FN nt_zero_t operator*(const T &, nt_zero_t) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN nt_zero_t operator*(nt_zero_t, const T &) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN nt_zero_t operator/(nt_zero_t, const T &) { return {}; }
+  template <class T> NUMTRACER_ZERO_FN T &operator+=(T &a, nt_zero_t) { return a; }
+  template <class T> NUMTRACER_ZERO_FN T &operator-=(T &a, nt_zero_t) { return a; }
+  template <class A, class C> NUMTRACER_ZERO_FN C fma(const A &, nt_zero_t, const C &c) { return c; }
+  template <class B, class C> NUMTRACER_ZERO_FN C fma(nt_zero_t, const B &, const C &c) { return c; }
+  template <class C> NUMTRACER_ZERO_FN C fma(nt_zero_t, nt_zero_t, const C &c) { return c; }
+  template <int n>
+    requires(n > 0)
+  NUMTRACER_ZERO_FN nt_zero_t powr(nt_zero_t) { return {}; }
+} // namespace numtracer::zero_trace
+// No common type with anything else: templates that name std::common_type_t<R1, R2> in their signature, such as
+// Kokkos::complex's operator*(complex<R1>, R2), would otherwise be viable through the conversion to double and tie
+// with the overloads above.
+template <class T>
+  requires std::is_same_v<T, std::decay_t<T>>
+struct std::common_type<T, numtracer::zero_trace::nt_zero_t> {};
+template <class T>
+  requires std::is_same_v<T, std::decay_t<T>>
+struct std::common_type<numtracer::zero_trace::nt_zero_t, T> {};
+template <> struct std::common_type<numtracer::zero_trace::nt_zero_t, numtracer::zero_trace::nt_zero_t> {
+  using type = numtracer::zero_trace::nt_zero_t;
+};
+#endif
 namespace numtracer_kernels { namespace fierz_ortho {
+using ::numtracer::zero_trace::nt_zero_t;
 template<int N> static inline double powr(double x){ double r=1.0; for(int i=0;i<(N<0?-N:N);++i) r*=x; return N<0?1.0/r:r; }
 // fundamental-symbol env layout (fill f[i] per call):
 static inline constexpr int nenv = 0;
 static inline void fill(double *f, [[maybe_unused]] double p, [[maybe_unused]] double l1, [[maybe_unused]] double cos1, [[maybe_unused]] double cos2, [[maybe_unused]] double phi) {
 }
-static inline double tr0([[maybe_unused]] const double *f) {
-  return 0.0;
+template <int = 0> static inline nt_zero_t tr0([[maybe_unused]] const double *f) {
+  return {};
 }
-static inline double tr1(const double *f) { return tr0(f); }
-static inline double tr2(const double *f) { return tr0(f); }
-static inline double tr3([[maybe_unused]] const double *f) {
-  return (9216);
-}
-static inline double tr4(const double *f) { return tr0(f); }
-static inline double tr5(const double *f) { return tr0(f); }
-static inline double tr6(const double *f) { return tr0(f); }
-static inline double tr7(const double *f) { return tr0(f); }
-static inline double tr8(const double *f) { return tr0(f); }
-static inline double tr9(const double *f) { return tr0(f); }
-static inline double tr10(const double *f) { return tr0(f); }
-static inline double tr11(const double *f) { return tr0(f); }
-static inline double tr12(const double *f) { return tr0(f); }
-static inline double tr13(const double *f) { return tr0(f); }
-static inline double tr14(const double *f) { return tr0(f); }
-static inline double tr15(const double *f) { return tr0(f); }
-static inline double tr16([[maybe_unused]] const double *f) {
-  return (165888);
-}
-static inline double tr17(const double *f) { return tr0(f); }
-static inline double tr18(const double *f) { return tr0(f); }
-static inline double tr19(const double *f) { return tr0(f); }
-static inline double tr20(const double *f) { return tr0(f); }
-static inline double tr21(const double *f) { return tr0(f); }
-static inline double tr22(const double *f) { return tr0(f); }
-static inline double tr23([[maybe_unused]] const double *f) {
-  return (-7.2759576141834001e-11);
-}
-static inline double tr24(const double *f) { return tr0(f); }
-static inline double tr25(const double *f) { return tr0(f); }
-static inline double tr26(const double *f) { return tr0(f); }
-static inline double tr27(const double *f) { return tr0(f); }
-static inline double tr28(const double *f) { return tr0(f); }
-static inline double tr29(const double *f) { return tr0(f); }
-static inline double tr30(const double *f) { return tr3(f); }
-static inline double tr31(const double *f) { return tr0(f); }
-static inline double tr32(const double *f) { return tr0(f); }
-static inline double tr33(const double *f) { return tr0(f); }
-static inline double tr34(const double *f) { return tr0(f); }
-static inline double tr35([[maybe_unused]] const double *f) {
-  return (2.8421709430404001e-14);
-}
-static inline double tr36(const double *f) { return tr0(f); }
-static inline double tr37([[maybe_unused]] const double *f) {
-  return (1.4210854715202001e-13);
-}
-static inline double tr38(const double *f) { return tr0(f); }
-static inline double tr39(const double *f) { return tr0(f); }
-static inline double tr40(const double *f) { return tr0(f); }
-static inline double tr41(const double *f) { return tr0(f); }
-static inline double tr42([[maybe_unused]] const double *f) {
-  return (9.9475983006414001e-14);
-}
-static inline double tr43(const double *f) { return tr35(f); }
-static inline double tr44(const double *f) { return tr0(f); }
-static inline double tr45([[maybe_unused]] const double *f) {
-  return (384);
-}
-static inline double tr46([[maybe_unused]] const double *f) {
-  return (5.6843418860808005e-13);
-}
-static inline double tr47([[maybe_unused]] const double *f) {
-  return (1.1368683772161999e-13);
-}
-static inline double tr48(const double *f) { return tr0(f); }
-static inline double tr49(const double *f) { return tr0(f); }
-static inline double tr50([[maybe_unused]] const double *f) {
-  return (1.2789769243682e-13);
-}
-static inline double tr51(const double *f) { return tr0(f); }
-static inline double tr52(const double *f) { return tr0(f); }
-static inline double tr53(const double *f) { return tr0(f); }
-static inline double tr54(const double *f) { return tr0(f); }
-static inline double tr55(const double *f) { return tr0(f); }
-static inline double tr56([[maybe_unused]] const double *f) {
-  return (-1.4551915228367e-11);
-}
-static inline double tr57(const double *f) { return tr0(f); }
-static inline double tr58(const double *f) { return tr0(f); }
-static inline double tr59([[maybe_unused]] const double *f) {
-  return (-221184);
-}
-static inline double tr60([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_zero_t tr1(const double *f) { return tr0(f); }
+template <int = 0> static inline double tr2([[maybe_unused]] const double *f) {
   return (221184);
 }
-static inline double tr61(const double *f) { return tr0(f); }
-static inline double tr62([[maybe_unused]] const double *f) {
-  return (-4.3655745685101001e-11);
-}
-static inline double tr63(const double *f) { return tr0(f); }
-static inline double tr64(const double *f) { return tr0(f); }
-static inline double tr65(const double *f) { return tr0(f); }
-static inline double tr66(const double *f) { return tr0(f); }
-static inline double tr67(const double *f) { return tr0(f); }
-static inline double tr68(const double *f) { return tr0(f); }
-static inline double tr69([[maybe_unused]] const double *f) {
-  return (-7.2759576141834001e-12);
-}
-static inline double tr70(const double *f) { return tr0(f); }
-static inline double tr71(const double *f) { return tr0(f); }
-static inline double tr72(const double *f) { return tr0(f); }
-static inline double tr73(const double *f) { return tr0(f); }
-static inline double tr74([[maybe_unused]] const double *f) {
-  return (55296);
-}
-static inline double tr75(const double *f) { return tr74(f); }
-static inline double tr76(const double *f) { return tr0(f); }
-static inline double tr77(const double *f) { return tr0(f); }
-static inline double tr78(const double *f) { return tr0(f); }
-static inline double tr79(const double *f) { return tr0(f); }
-static inline double tr80(const double *f) { return tr0(f); }
-static inline double tr81(const double *f) { return tr0(f); }
-static inline double tr82(const double *f) { return tr0(f); }
-static inline double tr83(const double *f) { return tr0(f); }
-static inline double tr84(const double *f) { return tr0(f); }
-static inline double tr85(const double *f) { return tr0(f); }
-static inline double tr86(const double *f) { return tr0(f); }
-static inline double tr87(const double *f) { return tr60(f); }
-static inline double tr88(const double *f) { return tr0(f); }
-static inline double tr89(const double *f) { return tr0(f); }
-static inline double tr90([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_zero_t tr3(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr4(const double *f) { return tr0(f); }
+template <int = 0> static inline double tr5([[maybe_unused]] const double *f) {
   return (1.4551915228367e-11);
 }
-static inline double tr91(const double *f) { return tr0(f); }
-static inline double tr92(const double *f) { return tr0(f); }
-static inline double tr93(const double *f) { return tr0(f); }
-static inline double tr94(const double *f) { return tr0(f); }
-static inline double tr95([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_zero_t tr6(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr7(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr8(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr9(const double *f) { return tr0(f); }
+template <int = 0> static inline double tr10([[maybe_unused]] const double *f) {
   return (4.3655745685101001e-11);
 }
-static inline double tr96(const double *f) { return tr0(f); }
-static inline double tr97(const double *f) { return tr0(f); }
-static inline double tr98(const double *f) { return tr0(f); }
-static inline double tr99([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_zero_t tr11(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr12(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr13(const double *f) { return tr0(f); }
+template <int = 0> static inline double tr14([[maybe_unused]] const double *f) {
   return (1990656);
 }
-static inline double tr100(const double *f) { return tr74(f); }
-static inline double tr101(const double *f) { return tr0(f); }
-static inline double tr102([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_zero_t tr15(const double *f) { return tr0(f); }
+template <int = 0> static inline double tr16([[maybe_unused]] const double *f) {
   return (5.8207660913467e-11);
 }
-static inline double tr103(const double *f) { return tr0(f); }
-static inline double tr104(const double *f) { return tr0(f); }
-static inline double tr105(const double *f) { return tr0(f); }
-static inline double tr106(const double *f) { return tr0(f); }
-static inline double tr107(const double *f) { return tr0(f); }
-static inline double tr108([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_zero_t tr17(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr18(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr19(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr20(const double *f) { return tr0(f); }
+template <int = 0> static inline double tr21([[maybe_unused]] const double *f) {
   return (1.746229827404e-10);
 }
-static inline double tr109(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr22(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr23(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr24(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr25(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr26(const double *f) { return tr0(f); }
+template <int = 0> static inline double tr27([[maybe_unused]] const double *f) {
+  return (165888);
+}
+template <int = 0> static inline nt_zero_t tr28(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr29(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr30(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr31(const double *f) { return tr0(f); }
+template <int = 0> static inline double tr32([[maybe_unused]] const double *f) {
+  return (-7.2759576141834001e-11);
+}
+template <int = 0> static inline double tr33([[maybe_unused]] const double *f) {
+  return (2.8421709430404001e-14);
+}
+template <int = 0> static inline double tr34([[maybe_unused]] const double *f) {
+  return (1.5631940186722e-13);
+}
+template <int = 0> static inline double tr35([[maybe_unused]] const double *f) {
+  return (-2.8421709430404001e-14);
+}
+template <int = 0> static inline double tr36([[maybe_unused]] const double *f) {
+  return (3.5527136788005003e-14);
+}
+template <int = 0> static inline nt_zero_t tr37(const double *f) { return tr0(f); }
+template <int = 0> static inline double tr38([[maybe_unused]] const double *f) {
+  return (8.4080890398279006e-14);
+}
+template <int = 0> static inline double tr39(const double *f) { return tr33(f); }
+template <int = 0> static inline double tr40([[maybe_unused]] const double *f) {
+  return (384);
+}
+template <int = 0> static inline double tr41([[maybe_unused]] const double *f) {
+  return (-2.2737367544322999e-13);
+}
+template <int = 0> static inline double tr42([[maybe_unused]] const double *f) {
+  return (-1.1368683772161999e-13);
+}
+template <int = 0> static inline double tr43([[maybe_unused]] const double *f) {
+  return (1.2789769243682e-13);
+}
+template <int = 0> static inline nt_zero_t tr44(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr45(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr46(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr47(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr48(const double *f) { return tr0(f); }
+template <int = 0> static inline double tr49([[maybe_unused]] const double *f) {
+  return (-1.4551915228367e-11);
+}
+template <int = 0> static inline nt_zero_t tr50(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr51(const double *f) { return tr0(f); }
+template <int = 0> static inline double tr52([[maybe_unused]] const double *f) {
+  return (-221184);
+}
+template <int = 0> static inline double tr53(const double *f) { return tr2(f); }
+template <int = 0> static inline double tr54([[maybe_unused]] const double *f) {
+  return (-4.3655745685101001e-11);
+}
+template <int = 0> static inline nt_zero_t tr55(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr56(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr57(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr58(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr59(const double *f) { return tr0(f); }
+template <int = 0> static inline double tr60([[maybe_unused]] const double *f) {
+  return (-7.2759576141834001e-12);
+}
+template <int = 0> static inline nt_zero_t tr61(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr62(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr63(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr64(const double *f) { return tr0(f); }
+template <int = 0> static inline double tr65([[maybe_unused]] const double *f) {
+  return (55296);
+}
+template <int = 0> static inline double tr66(const double *f) { return tr65(f); }
+template <int = 0> static inline nt_zero_t tr67(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr68(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr69(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr70(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr71(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr72(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr73(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr74(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr75(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr76(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr77(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr78(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr79(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr80(const double *f) { return tr0(f); }
+template <int = 0> static inline double tr81([[maybe_unused]] const double *f) {
+  return (9216);
+}
+template <int = 0> static inline nt_zero_t tr82(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr83(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr84(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr85(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr86(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr87(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr88(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr89(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr90(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr91(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr92(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr93(const double *f) { return tr0(f); }
+template <int = 0> static inline double tr94(const double *f) { return tr81(f); }
+template <int = 0> static inline nt_zero_t tr95(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr96(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr97(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr98(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr99(const double *f) { return tr0(f); }
+template <int = 0> static inline double tr100(const double *f) { return tr65(f); }
+template <int = 0> static inline nt_zero_t tr101(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr102(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr103(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr104(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr105(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr106(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr107(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr108(const double *f) { return tr0(f); }
+template <int = 0> static inline nt_zero_t tr109(const double *f) { return tr0(f); }
 }} // namespace numtracer_kernels::fierz_ortho

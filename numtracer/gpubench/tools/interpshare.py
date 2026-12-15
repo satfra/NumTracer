@@ -90,6 +90,7 @@ def main() -> int:
     for i, ln in enumerate(lines):
         if i == len(impl_lines):
             n_impl_out = len(out)
+            emitted.clear()  # an index hoisted in kernel_impl.hh is not declared in kernel.hh
         # Complex flows emit three alternative bodies under #if <VERDICT>==2 / ==1 / #else. Those
         # branches are mutually exclusive, so an index hoisted in one is not in scope in another —
         # reset the emitted set at every preprocessor boundary and let each branch own its hoists.

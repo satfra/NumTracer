@@ -9,7 +9,8 @@ namespace numtracer_kernels
   class Selftracea_num_kernel
   {
     public:
-    static inline auto kernel(const double& l0, const double& l1, const double& cos1, const double& p0, const double& p, const auto& Mq, const auto& Zq)
+    template<typename T6, typename T7>
+    static inline auto kernel(const double& l0, const double& l1, const double& cos1, const double& p0, const double& p, const T6& Mq, const T7& Zq)
     {
       using namespace numtracer;
       using namespace numtracer::compute;
@@ -19,7 +20,8 @@ namespace numtracer_kernels
       return _interp1 * numtracer_kernels::selftracea_num::tr0(fenv);
     }
 
-    static inline auto constant(const double& p, const auto& Mq, const auto& Zq)
+    template<typename T2, typename T3>
+    static inline auto constant(const double& p, const T2& Mq, const T3& Zq)
     {
       return 0.;
     }

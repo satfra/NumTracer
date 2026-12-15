@@ -137,17 +137,16 @@ ntTraceTableTraits[spec_, members_List] :=
 
 (* {start, end} of the member definition whose name token `head` (e.g. "auto kernel(") starts at
    `st`: from its `template<...>` line (past `// clang-format` guards) to its closing brace. *)
-ntDefinitionSpan[text_String, chars_List, st_Integer, head_String] :=
-  Module[{lineStart = ntLineStart[chars, st], hdr, prev, bOpen},
+ntDefinitionSpan[text_String, st_Integer, head_String] :=
+  Module[{lineStart = ntLineStart[text, st], hdr, bOpen},
     hdr = lineStart;
     While[hdr > 1 &&
-        StringStartsQ[prev = StringTrim[StringTake[text, {ntLineStart[chars, hdr - 1], hdr - 1}]], "// clang-format"],
-      hdr = ntLineStart[chars, hdr - 1]];
-    If[hdr > 1 && StringStartsQ[StringTrim[StringTake[text, {ntLineStart[chars, hdr - 1], hdr - 1}]], "template<"],
-      lineStart = ntLineStart[chars, hdr - 1]];
-    bOpen = First[Select[Range[ntMatchingBracket[chars, st + StringLength[head] - 1, {"(", ")"}] + 1, Length[chars]],
-              chars[[#]] === "{" &, 1]];
-    {lineStart, ntMatchingBracket[chars, bOpen, {"{", "}"}]}];
+        StringStartsQ[StringTrim[StringTake[text, {ntLineStart[text, hdr - 1], hdr - 1}]], "// clang-format"],
+      hdr = ntLineStart[text, hdr - 1]];
+    If[hdr > 1 && StringStartsQ[StringTrim[StringTake[text, {ntLineStart[text, hdr - 1], hdr - 1}]], "template<"],
+      lineStart = ntLineStart[text, hdr - 1]];
+    bOpen = ntNextChar[text, ntMatchingBracket[text, st + StringLength[head] - 1, {"(", ")"}] + 1, "{"];
+    {lineStart, ntMatchingBracket[text, bOpen, {"{", "}"}]}];
 
 (* The entries of member `m` within a table row: the row pointer, offset by the entries of the members
    before it. *)
@@ -171,10 +170,9 @@ ntTableDefinition[fn_String, members_List, realT_String] :=
 (* tab(out, stride, <kernel parameters>) from a kernel() definition: the same template header and
    parameters, filling each tabulated member's entries of one table node from the fill arguments. *)
 ntTableFillFn[fn_String, members_List, fillArgNames_List] :=
-  Module[{kpos = First[First[StringPosition[fn, "auto kernel(", 1]]], chars = Characters[fn], open, close, prefix,
-          params},
+  Module[{kpos = First[First[StringPosition[fn, "auto kernel(", 1]]], open, close, prefix, params},
     open = kpos + StringLength["auto kernel"];
-    close = ntMatchingBracket[chars, open, {"(", ")"}];
+    close = ntMatchingBracket[fn, open, {"(", ")"}];
     prefix = StringTake[fn, kpos - 1];
     params = StringTake[fn, {open + 1, close - 1}];
     prefix <> "void tab(double *out_, const std::size_t stride_, " <> params <> ")\n    {\n" <>
@@ -186,7 +184,7 @@ ntTableFillFn[fn_String, members_List, fillArgNames_List] :=
    tabulated trace namespaces in table order, each <|"Ns" -> namespace, "Offset" -> C++ expression for
    the entries before it|> ("0" for the first); trace calls of other namespaces stay inline. *)
 ntTableKernelText[text_String, members_List, realT_String, fillArgNames_List] :=
-  Module[{chars = Characters[text], spans, out = text, shift = 0},
+  Module[{spans, out = text, shift = 0},
     spans =
       SortBy[
         Join[
@@ -194,7 +192,7 @@ ntTableKernelText[text_String, members_List, realT_String, fillArgNames_List] :=
           ({#, "auto post("}& /@ (First /@ StringPosition[text, "auto post("]))],
         First];
     Do[
-      Module[{span = ntDefinitionSpan[text, chars, s[[1]], s[[2]]], fn, add},
+      Module[{span = ntDefinitionSpan[text, s[[1]], s[[2]]], fn, add},
         fn = StringTake[text, span];
         add = "\n" <> ntTableDefinition[fn, members, realT];
         If[s[[2]] === "auto kernel(", add = add <> "\n" <> ntTableFillFn[fn, members, fillArgNames]];

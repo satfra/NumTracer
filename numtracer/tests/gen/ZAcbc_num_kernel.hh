@@ -51,16 +51,16 @@ namespace DiFfRG
       const auto _interp30 = Zc(sqrt(powr<2>(l1) - 2. * cosl1p2 * l1 * p + powr<2>(p)));
       const auto _interp31 = Zc(sqrt(powr<2>(l1) + 2. * cosl1p2 * l1 * p + powr<2>(p)));
       const auto _den1 = powr<-1>(1. + powr<6>(k));
-      const auto _den2 = powr<-2>(_interp11 * _interp2 + _interp25 * powr<2>(l1));
-      const auto _den3 = powr<-2>(_interp10 * _interp11 + _interp14 * powr<2>(l1));
-      const auto _den4 = powr<-1>(_interp17 * _interp2 + _interp26 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-      const auto _den5 = powr<-1>(_interp1 * _interp2 + _interp3 * (powr<2>(l1) - 2. * cosl1p2 * l1 * p + powr<2>(p)));
-      const auto _den6 = powr<-1>(_interp19 * _interp2 + _interp20 * (powr<2>(l1) + 2. * cosl1p2 * l1 * p + powr<2>(p)));
-      const auto _den7 = -powr<-1>(_interp10 * _interp17 + _interp18 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-      const auto _den8 = -powr<-1>(_interp1 * _interp10 + _interp30 * (powr<2>(l1) - 2. * cosl1p2 * l1 * p + powr<2>(p)));
-      const auto _den9 = -powr<-1>(_interp10 * _interp19 + _interp31 * (powr<2>(l1) + 2. * cosl1p2 * l1 * p + powr<2>(p)));
-      const auto _den10 = powr<-1>(_interp2 * _interp4 + _interp5 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
-      const auto _den11 = -powr<-1>(_interp10 * _interp4 + _interp28 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
+      const auto _den2 = powr<-2>(_interp10 * _interp11 + _interp14 * powr<2>(l1));
+      const auto _den3 = powr<-2>(_interp11 * _interp2 + _interp25 * powr<2>(l1));
+      const auto _den4 = powr<-1>(_interp10 * _interp17 + _interp18 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+      const auto _den5 = powr<-1>(_interp17 * _interp2 + _interp26 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+      const auto _den6 = powr<-1>(_interp1 * _interp2 + _interp3 * (powr<2>(l1) - 2. * cosl1p2 * l1 * p + powr<2>(p)));
+      const auto _den7 = powr<-1>(_interp1 * _interp10 + _interp30 * (powr<2>(l1) - 2. * cosl1p2 * l1 * p + powr<2>(p)));
+      const auto _den8 = powr<-1>(_interp19 * _interp2 + _interp20 * (powr<2>(l1) + 2. * cosl1p2 * l1 * p + powr<2>(p)));
+      const auto _den9 = powr<-1>(_interp10 * _interp19 + _interp31 * (powr<2>(l1) + 2. * cosl1p2 * l1 * p + powr<2>(p)));
+      const auto _den10 = powr<-1>(_interp10 * _interp4 + _interp28 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
+      const auto _den11 = powr<-1>(_interp2 * _interp4 + _interp5 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
       const auto _cse1 = powr<-2>(p);
       const auto _cse2 = _interp2 * _interp9;
       const auto _cse3 = -_interp2;
@@ -76,7 +76,7 @@ namespace DiFfRG
       const auto _cse13 = _cse12 + _interp12;
       const auto _cse14 = _cse13 * _interp11;
       const auto _cse15 = _cse14 + _cse9;
-      return 0.05555555555555555 * fma(_cse1, _cse15 * _den3 * _den6 * _den7 * DiFfRG::zacbc_num::tr1(fenv) * _interp15 * _interp21 * _interp22, fma(_cse1, _cse8 * _den2 * _den4 * _den9 * DiFfRG::zacbc_num::tr3(fenv) * _interp21 * _interp22 * _interp27, fma(-1., _cse1 * _cse15 * _den10 * _den3 * _den7 * DiFfRG::zacbc_num::tr2(fenv) * _interp15 * _interp16 * _interp8, fma(_cse1, _cse8 * _den11 * _den2 * _den4 * DiFfRG::zacbc_num::tr4(fenv) * _interp16 * _interp27 * _interp8, fma(_cse1, _cse8 * _den11 * _den2 * _den8 * DiFfRG::zacbc_num::tr5(fenv) * _interp29 * _interp7 * _interp8, fma(-1., _cse1 * _cse15 * _den10 * _den3 * _den5 * DiFfRG::zacbc_num::tr0(fenv) * _interp6 * _interp7 * _interp8, 0.))))));
+      return 0.05555555555555555 * fma(-1., _cse1 * _cse15 * _den2 * _den4 * _den8 * DiFfRG::zacbc_num::tr1(fenv) * _interp15 * _interp21 * _interp22, fma(-1., _cse1 * _cse8 * _den3 * _den5 * _den9 * DiFfRG::zacbc_num::tr3(fenv) * _interp21 * _interp22 * _interp27, fma(_cse1, _cse15 * _den11 * _den2 * _den4 * DiFfRG::zacbc_num::tr2(fenv) * _interp15 * _interp16 * _interp8, fma(-1., _cse1 * _cse8 * _den10 * _den3 * _den5 * DiFfRG::zacbc_num::tr4(fenv) * _interp16 * _interp27 * _interp8, fma(_cse1, _cse8 * _den10 * _den3 * _den7 * DiFfRG::zacbc_num::tr5(fenv) * _interp29 * _interp7 * _interp8, fma(-1., _cse1 * _cse15 * _den11 * _den2 * _den6 * DiFfRG::zacbc_num::tr0(fenv) * _interp6 * _interp7 * _interp8, 0.))))));
     }
 
     static inline auto constant(const double& p, const double& k, const SplineInterpolator1D<double, LogarithmicCoordinates1D<double>, GPU_memory>& ZA3, const SplineInterpolator1D<double, LogarithmicCoordinates1D<double>, GPU_memory>& ZAcbc, const SplineInterpolator1D<double, LogarithmicCoordinates1D<double>, GPU_memory>& ZA4, const SplineInterpolator1D<double, LogarithmicCoordinates1D<double>, GPU_memory>& dtZc, const SplineInterpolator1D<double, LogarithmicCoordinates1D<double>, GPU_memory>& Zc, const SplineInterpolator1D<double, LogarithmicCoordinates1D<double>, GPU_memory>& dtZA, const SplineInterpolator1D<double, LogarithmicCoordinates1D<double>, GPU_memory>& ZA)

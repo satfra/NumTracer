@@ -30,52 +30,74 @@
 static double ntRssMB()
 {
   long pages=0;
-  if(FILE* f=std::fopen("/proc/self/statm","r")) {
-    long tot=0;
-    if(std::fscanf(f,"%ld %ld",&tot,&pages)!=2) pages=0;
+  if(FILE* f = std::fopen("/proc/self/statm","r")) {
+    long tot = 0;
+    if(std::fscanf(f, "%ld %ld", &tot, &pages) != 2) pages = 0;
     std::fclose(f);
   }
-  return pages*(double)sysconf(_SC_PAGESIZE)/1048576.0;
+  return pages * (double)sysconf(_SC_PAGESIZE) / 1048576.0;
 }
 
 namespace numtracer {
-  template<int Mu,int Nu,int Lb,int Mask,int Inv> LorentzNet tproj(){ return leaf({.kind=LorentzFactor::ProjT,.a=Mu,.b=Nu,.vid=Lb,.atom=Inv}); }
-  template<int Mu,int Nu,int Lb,int Mask,int Inv> LorentzNet lproj(){ return leaf({.kind=LorentzFactor::ProjL,.a=Mu,.b=Nu,.vid=Lb,.atom=Inv}); }
-  template<int Mu,int Nu,int Lb,int Mask,int InvS> LorentzNet mproj(){ return leaf({.kind=LorentzFactor::ProjM,.a=Mu,.b=Nu,.vid=Lb,.atomS=InvS}); }
-  template<int Mu,int Nu,int Lb,int Mask,int Inv,int InvS> LorentzNet eproj(){ return leaf({.kind=LorentzFactor::ProjE,.a=Mu,.b=Nu,.vid=Lb,.atom=Inv,.atomS=InvS}); }
-  template<int Mu,int Nu> LorentzNet lmetric(){ return metric(LorentzIndex{Mu},LorentzIndex{Nu}); }
-  template<int Lbl,int Base,int Mask> LorentzNet lvec(){ return leaf({.kind=LorentzFactor::Vector,.a=Lbl,.b=-1,.vlc={{1.0,Base}}}); }
-  template<int A,int B,int C,int D> LorentzNet leps(){ return epsilon(LorentzIndex{A},LorentzIndex{B},LorentzIndex{C},LorentzIndex{D}); }
-  inline LorentzNet konst(double c){ return LorentzNet{LorentzTerm{Cx{c,0}, {}}}; }
+  template<int Mu,int Nu,int Lb,int Mask,int Inv> LorentzNet tproj() { return leaf({.kind=LorentzFactor::ProjT,.a=Mu,.b=Nu,.vid=Lb,.atom=Inv}); }
+  template<int Mu,int Nu,int Lb,int Mask,int Inv> LorentzNet lproj() { return leaf({.kind=LorentzFactor::ProjL,.a=Mu,.b=Nu,.vid=Lb,.atom=Inv}); }
+  template<int Mu,int Nu,int Lb,int Mask,int InvS> LorentzNet mproj() { return leaf({.kind=LorentzFactor::ProjM,.a=Mu,.b=Nu,.vid=Lb,.atomS=InvS}); }
+  template<int Mu,int Nu,int Lb,int Mask,int Inv,int InvS> LorentzNet eproj() { return leaf({.kind=LorentzFactor::ProjE,.a=Mu,.b=Nu,.vid=Lb,.atom=Inv,.atomS=InvS}); }
+  template<int Mu,int Nu> LorentzNet lmetric() { return metric(LorentzIndex{Mu},LorentzIndex{Nu}); }
+  template<int Lbl,int Base,int Mask> LorentzNet lvec() { return leaf({.kind=LorentzFactor::Vector,.a=Lbl,.b=-1,.vlc={{1.0,Base}}}); }
+  template<int A,int B,int C,int D> LorentzNet leps() { return epsilon(LorentzIndex{A},LorentzIndex{B},LorentzIndex{C},LorentzIndex{D}); }
+  inline LorentzNet konst(double c) { return LorentzNet{LorentzTerm{Cx{c,0}, {}}}; }
   template<class L> struct litco;
-  template<numtracer::Cx C> struct litco<numtracer::Lit<C>>{ static constexpr numtracer::Cx v=C; };
-  template<class L> LorentzNet sc(LorentzNet x){ return scale(litco<L>::v, std::move(x)); }
+  template<numtracer::Cx C> struct litco<numtracer::Lit<C>> { static constexpr numtracer::Cx v=C; };
+  template<class L> LorentzNet sc(LorentzNet x) { return scale(litco<L>::v, std::move(x)); }
 }
 
 using namespace numtracer;
 
 void ntColNets_c0(std::vector<SUNNet>& o);
-static std::vector<SUNNet> ntColNets(){ std::vector<SUNNet> o; o.reserve(66); ntColNets_c0(o); return o; }
+static std::vector<SUNNet> ntColNets() {
+  std::vector<SUNNet> o;
+  o.reserve(45);
+  ntColNets_c0(o);
+  
+  return o;
+}
 
 #include "gen_lambda3d_small_num_nets.hh"
 
-static std::vector<std::vector<int>> ntSidxU(){ return {{0,1,2,3,4,5,6,7,120,121,122,123,124,125,126,127,8,9,10,11,12,13,14,15,128,129,130,131,132,133,134,135},{8,9,10,11,12,13,14,15},{0,1,2,3,4,5,6,7},{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15},{16,17,18,19,20,21,22,23,24,136,137,138,139,140,141,142,143,144,25,26,27,28,29,30,31,32,33,145,146,147,148,149,150,151,152,153},{25,26,27,28,29,30,31,32,33},{16,17,18,19,20,21,22,23,24},{16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33},{34,35,36,37,38,39,40,41,42,154,155,156,157,158,159,160,161,162,43,44,45,46,47,48,49,50,51,163,164,165,166,167,168,169,170,171},{43,44,45,46,47,48,49,50,51},{34,35,36,37,38,39,40,41,42},{34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51},{52,53,54,55,56,57,58,59,60,172,173,174,175,176,177,178,179,180,61,62,63,64,65,66,67,68,69,181,182,183,184,185,186,187,188,189},{61,62,63,64,65,66,67,68,69},{52,53,54,55,56,57,58,59,60},{52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69},{70,71,72,73,74,75,76,77,78,190,191,192,193,194,195,196,197,198,79,80,81,82,83,84,85,86,87,199,200,201,202,203,204,205,206,207},{79,80,81,82,83,84,85,86,87},{70,71,72,73,74,75,76,77,78},{70,71,72,73,74,75,76,77,78,79,80,81,82,83,84,85,86,87},{88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,208,209,210,211,212,213,214,215,216,217,218,219,220,221,222,223,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119,224,225,226,227,228,229,230,231,232,233,234,235,236,237,238,239},{104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119},{88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103},{88,89,90,91,92,93,94,95,96,97,98,99,100,101,102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119}}; }
-static std::vector<int> ntSidxR(){ return {0,1,2,3,3,3,3,3,3,3,3,4,5,6,7,7,7,7,7,7,7,7,8,9,10,11,11,11,11,11,11,11,11,12,13,14,15,15,15,15,15,15,15,15,16,17,18,19,19,19,19,19,19,19,19,20,21,22,23,23,23,23,23,23,23,23}; }
-static std::vector<std::vector<int>> ntDscU(){ return {{0,1,1,2,1,2,2,3,4,5,5,6,5,6,6,7,4,5,5,6,5,6,6,7,6,7,7,4,7,4,4,5},{8,9,9,10,9,10,10,11},{12,13,13,14,13,14,14,15},{16,17,17,18,17,18,18,19,16,17,17,18,17,18,18,19},{20,21,21,22,21,22,22,23,22,23,23,20,23,20,20,21},{24,25,25,26,25,26,26,27,24,25,25,26,25,26,26,27},{28,29,29,30,29,30,30,31,28,29,29,30,29,30,30,31},{26,27,27,24,27,24,24,25,26,27,27,24,27,24,24,25},{6,7,7,4,7,4,4,5,4,5,5,6,5,6,6,7},{32,33,33,34,33,34,34,35,34,35,35,32,35,32,32,33},{0,3,3,3,2,2,1,0,0,4,7,7,7,6,6,5,4,4,4,7,7,7,6,6,5,4,4,6,5,5,5,4,4,7,6,6},{8,11,11,11,10,10,9,8,8},{12,15,15,15,14,14,13,12,12},{16,19,19,19,18,18,17,16,16,16,19,19,19,18,18,17,16,16},{20,23,23,23,22,22,21,20,20,22,21,21,21,20,20,23,22,22},{24,27,27,27,26,26,25,24,24,24,27,27,27,26,26,25,24,24},{28,31,31,31,30,30,29,28,28,28,31,31,31,30,30,29,28,28},{26,25,25,25,24,24,27,26,26,26,25,25,25,24,24,27,26,26},{6,5,5,5,4,4,7,6,6,4,7,7,7,6,6,5,4,4},{32,35,35,35,34,34,33,32,32,34,33,33,33,32,32,35,34,34},{0,3,1,3,2,0,1,0,2,4,7,5,7,6,4,5,4,6,4,7,5,7,6,4,5,4,6,6,5,7,5,4,6,7,6,4},{8,11,9,11,10,8,9,8,10},{12,15,13,15,14,12,13,12,14},{16,19,17,19,18,16,17,16,18,16,19,17,19,18,16,17,16,18},{20,23,21,23,22,20,21,20,22,22,21,23,21,20,22,23,22,20},{24,27,25,27,26,24,25,24,26,24,27,25,27,26,24,25,24,26},{28,31,29,31,30,28,29,28,30,28,31,29,31,30,28,29,28,30},{26,25,27,25,24,26,27,26,24,26,25,27,25,24,26,27,26,24},{6,5,7,5,4,6,7,6,4,4,7,5,7,6,4,5,4,6},{32,35,33,35,34,32,33,32,34,34,33,35,33,32,34,35,34,32},{0,1,3,3,0,2,1,2,0,4,5,7,7,4,6,5,6,4,4,5,7,7,4,6,5,6,4,6,7,5,5,6,4,7,4,6},{8,9,11,11,8,10,9,10,8},{12,13,15,15,12,14,13,14,12},{16,17,19,19,16,18,17,18,16,16,17,19,19,16,18,17,18,16},{20,21,23,23,20,22,21,22,20,22,23,21,21,22,20,23,20,22},{24,25,27,27,24,26,25,26,24,24,25,27,27,24,26,25,26,24},{28,29,31,31,28,30,29,30,28,28,29,31,31,28,30,29,30,28},{26,27,25,25,26,24,27,24,26,26,27,25,25,26,24,27,24,26},{6,7,5,5,6,4,7,4,6,4,5,7,7,4,6,5,6,4},{32,33,35,35,32,34,33,34,32,34,35,33,33,34,32,35,32,34},{0,1,3,3,1,2,0,0,1,2,0,0,2,3,1,1,4,5,7,7,5,6,4,4,5,6,4,4,6,7,5,5,4,5,7,7,5,6,4,4,5,6,4,4,6,7,5,5,6,7,5,5,7,4,6,6,7,4,6,6,4,5,7,7},{8,9,11,11,9,10,8,8,9,10,8,8,10,11,9,9},{12,13,15,15,13,14,12,12,13,14,12,12,14,15,13,13},{16,17,19,19,17,18,16,16,17,18,16,16,18,19,17,17,16,17,19,19,17,18,16,16,17,18,16,16,18,19,17,17},{20,21,23,23,21,22,20,20,21,22,20,20,22,23,21,21,22,23,21,21,23,20,22,22,23,20,22,22,20,21,23,23},{24,25,27,27,25,26,24,24,25,26,24,24,26,27,25,25,24,25,27,27,25,26,24,24,25,26,24,24,26,27,25,25},{28,29,31,31,29,30,28,28,29,30,28,28,30,31,29,29,28,29,31,31,29,30,28,28,29,30,28,28,30,31,29,29},{26,27,25,25,27,24,26,26,27,24,26,26,24,25,27,27,26,27,25,25,27,24,26,26,27,24,26,26,24,25,27,27},{6,7,5,5,7,4,6,6,7,4,6,6,4,5,7,7,4,5,7,7,5,6,4,4,5,6,4,4,6,7,5,5},{32,33,35,35,33,34,32,32,33,34,32,32,34,35,33,33,34,35,33,33,35,32,34,34,35,32,34,34,32,33,35,35}}; }
-static std::vector<int> ntDscR(){ return {0,1,2,3,4,5,6,7,6,8,9,10,11,12,13,14,15,16,17,16,18,19,20,21,22,23,24,25,26,27,26,28,29,30,31,32,33,34,35,36,37,36,38,39,30,31,32,33,34,35,36,37,36,38,39,40,41,42,43,44,45,46,47,46,48,49}; }
-static std::vector<int> ntSdrR(){ return {0,1,1,2,2,2,2,2,2,2,2,3,4,4,5,5,5,5,5,5,5,5,6,7,7,8,8,8,8,8,8,8,8,9,10,10,11,11,11,11,11,11,11,11,9,10,10,11,11,11,11,11,11,11,11,12,13,13,14,14,14,14,14,14,14,14}; }
-static std::vector<int> ntColR(){ return {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51,52,53,54,55,56,57,58,59,60,61,62,63,64,65}; }
-static std::vector<std::vector<int>> ntGroups(){ return {{0,1,2,3,4,5,6,7,8,9,10},{11,12,13,14,15,16,17,18,19,20,21},{22,23,24,25,26,27,28,29,30,31,32},{33,34,35,36,37,38,39,40,41,42,43},{44,45,46,47,48,49,50,51,52,53,54},{55,56,57,58,59,60,61,62,63,64,65}}; }
+static std::vector<std::vector<int>> ntSidxU() {
+  return {{0,1,2,3,4,5,6,7,120,121,122,123,124,125,126,127,128,129,130,131,132,133,134,135,8,9,10,11,12,13,14,15},{8,9,10,11,12,13,14,15},{0,1,2,3,4,5,6,7},{0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15},{52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,136,137,138,139,140,141,142,143,144,145,146,147,148,149,150,151,152,153,154,155,156,157,158,159,160,161,162,163,164,165,166,167,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83},{52,53,54,55,56,57,58,59,60,61,62,63,64,65,66,67,68,69,70,71,72,73,74,75,76,77,78,79,80,81,82,83},{84,85,86,87,88,89,90,91,92,168,169,170,171,172,173,174,175,176,177,178,179,180,181,182,183,184,185,93,94,95,96,97,98,99,100,101},{84,85,86,87,88,89,90,91,92,93,94,95,96,97,98,99,100,101},{16,17,18,19,20,21,22,23,24,186,187,188,189,190,191,192,193,194,195,196,197,198,199,200,201,202,203,25,26,27,28,29,30,31,32,33},{25,26,27,28,29,30,31,32,33},{16,17,18,19,20,21,22,23,24},{16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33},{34,35,36,37,38,39,40,41,42,204,205,206,207,208,209,210,211,212,213,214,215,216,217,218,219,220,221,43,44,45,46,47,48,49,50,51},{43,44,45,46,47,48,49,50,51},{34,35,36,37,38,39,40,41,42},{34,35,36,37,38,39,40,41,42,43,44,45,46,47,48,49,50,51},{102,103,104,105,106,107,108,109,110,222,223,224,225,226,227,228,229,230,231,232,233,234,235,236,237,238,239,111,112,113,114,115,116,117,118,119},{102,103,104,105,106,107,108,109,110,111,112,113,114,115,116,117,118,119}};
+}
+static std::vector<int> ntSidxR() {
+  return {0,1,2,3,3,3,3,3,3,3,3,4,5,5,5,6,7,7,7,8,9,10,11,11,11,11,11,11,11,11,12,13,14,15,15,15,15,15,15,15,15,16,17,17,17};
+}
+static std::vector<std::vector<int>> ntDscU() {
+  return {{0,1,1,2,1,2,2,3,4,5,5,6,5,6,6,7,6,7,7,4,7,4,4,5,4,5,5,6,5,6,6,7},{8,9,9,10,9,10,10,11},{12,13,13,14,13,14,14,15},{16,17,17,18,17,18,18,19,16,17,17,18,17,18,18,19},{20,21,21,22,21,22,22,23,22,23,23,20,23,20,20,21},{24,25,25,26,25,26,26,27,24,25,25,26,25,26,26,27},{28,29,29,30,29,30,30,31,28,29,29,30,29,30,30,31},{26,27,27,24,27,24,24,25,26,27,27,24,27,24,24,25},{6,7,7,4,7,4,4,5,4,5,5,6,5,6,6,7},{32,33,33,34,33,34,34,35,34,35,35,32,35,32,32,33},{0,1,3,3,1,2,0,0,1,2,0,0,2,3,1,1,4,5,7,7,5,6,4,4,5,6,4,4,6,7,5,5,6,7,5,5,7,4,6,6,7,4,6,6,4,5,7,7,4,5,7,7,5,6,4,4,5,6,4,4,6,7,5,5},{24,25,27,27,25,26,24,24,25,26,24,24,26,27,25,25,24,25,27,27,25,26,24,24,25,26,24,24,26,27,25,25},{26,27,25,25,27,24,26,26,27,24,26,26,24,25,27,27,26,27,25,25,27,24,26,26,27,24,26,26,24,25,27,27},{6,7,5,5,7,4,6,6,7,4,6,6,4,5,7,7,4,5,7,7,5,6,4,4,5,6,4,4,6,7,5,5},{0,3,3,3,2,2,1,0,0,4,7,7,7,6,6,5,4,4,6,5,5,5,4,4,7,6,6,4,7,7,7,6,6,5,4,4},{24,27,27,27,26,26,25,24,24,24,27,27,27,26,26,25,24,24},{26,25,25,25,24,24,27,26,26,26,25,25,25,24,24,27,26,26},{6,5,5,5,4,4,7,6,6,4,7,7,7,6,6,5,4,4},{0,3,1,3,2,0,1,0,2,4,7,5,7,6,4,5,4,6,6,5,7,5,4,6,7,6,4,4,7,5,7,6,4,5,4,6},{8,11,9,11,10,8,9,8,10},{12,15,13,15,14,12,13,12,14},{16,19,17,19,18,16,17,16,18,16,19,17,19,18,16,17,16,18},{20,23,21,23,22,20,21,20,22,22,21,23,21,20,22,23,22,20},{24,27,25,27,26,24,25,24,26,24,27,25,27,26,24,25,24,26},{28,31,29,31,30,28,29,28,30,28,31,29,31,30,28,29,28,30},{26,25,27,25,24,26,27,26,24,26,25,27,25,24,26,27,26,24},{6,5,7,5,4,6,7,6,4,4,7,5,7,6,4,5,4,6},{32,35,33,35,34,32,33,32,34,34,33,35,33,32,34,35,34,32},{0,1,3,3,0,2,1,2,0,4,5,7,7,4,6,5,6,4,6,7,5,5,6,4,7,4,6,4,5,7,7,4,6,5,6,4},{8,9,11,11,8,10,9,10,8},{12,13,15,15,12,14,13,14,12},{16,17,19,19,16,18,17,18,16,16,17,19,19,16,18,17,18,16},{20,21,23,23,20,22,21,22,20,22,23,21,21,22,20,23,20,22},{24,25,27,27,24,26,25,26,24,24,25,27,27,24,26,25,26,24},{28,29,31,31,28,30,29,30,28,28,29,31,31,28,30,29,30,28},{26,27,25,25,26,24,27,24,26,26,27,25,25,26,24,27,24,26},{6,7,5,5,6,4,7,4,6,4,5,7,7,4,6,5,6,4},{32,33,35,35,32,34,33,34,32,34,35,33,33,34,32,35,32,34}};
+}
+static std::vector<int> ntDscR() {
+  return {0,1,2,3,4,5,6,7,6,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,24,26,27,28,29,30,31,32,33,34,35,34,36,37,28,33,35,36};
+}
+static std::vector<int> ntSdrR() {
+  return {0,1,1,2,2,2,2,2,2,2,2,3,4,4,4,5,6,6,6,7,8,8,9,9,9,9,9,9,9,9,10,11,11,12,12,12,12,12,12,12,12,10,12,12,12};
+}
+static std::vector<int> ntColR() {
+  return {0,1,2,3,4,5,6,7,8,9,10,11,12,13,14,15,16,17,18,19,20,21,22,23,24,25,26,27,28,29,30,31,32,33,34,35,36,37,38,39,40,41,42,43,44};
+}
+static std::vector<std::vector<int>> ntGroups() {
+  return {{0,1,2,3,4,5,6,7,8,9,10},{11,12,13,14},{15,16,17,18},{19,20,21,22,23,24,25,26,27,28,29},{30,31,32,33,34,35,36,37,38,39,40},{41,42,43,44}};
+}
 
-int main(int argc, char** argv){
-  std::string decor = "static inline"; std::string hns = "lambda3d_small_num";
-  for(int a=1;a<argc;++a){
-    std::string s=argv[a];
-    if(s=="-d"&&a+1<argc) decor=argv[++a];
-    else if(s=="-n"&&a+1<argc) hns=argv[++a];
+int main(int argc, char** argv) {
+  std::string decor = "static inline";
+  std::string hns = "lambda3d_small_num";
+  for(int a = 1; a < argc; ++a) {
+    std::string s = argv[a];
+    if(s == "-d" && a+1 < argc) decor = argv[++a];
+    else if(s == "-n" && a+1 < argc) hns = argv[++a];
   }
 
-  Frame frame({"(l1)","(cos(SPhi))","(sqrt(1. - S1 * sin(SPhi)))","(sqrt(1. + S1 * sin(SPhi)))","(sqrt(powr<-1>(1. - powr<2>(S1) * powr<2>(sin(SPhi)))))","(sqrt(1. - powr<2>(S1) * powr<2>(cos(SPhi)) * powr<-1>(1. - powr<2>(S1) * powr<2>(sin(SPhi)))))","(cos1)","(sqrt(1. - powr<2>(cos1)) * cos2)","(sqrt(1. - powr<2>(cos1)) * sqrt(1. - powr<2>(cos2)))","(S0)","(S1)"},
+  // Declare the Frame
+  Frame frame({"(l1)","(ntkt0)","(sqrt(1. - ntkt1 * S1))","(sqrt(1. + ntkt1 * S1))","(powr<-1>(sqrt(1. - powr<2>(ntkt1) * powr<2>(S1))))","(sqrt(1. - powr<2>(ntkt0) * powr<2>(S1) * powr<-1>(1. - powr<2>(ntkt1) * powr<2>(S1))))","(cos1)","(sqrt(1. - powr<2>(cos1)) * cos2)","(sqrt(1. - powr<2>(cos1)) * sqrt(1. - powr<2>(cos2)))","(S0)","(S1)"},
               {{6,7,8}}, 21);
   frame.set_component(0, 0, (frame.mono({1,0,0,0,0,0,1,0,0,0,0},Cx{1.,0}) + frame.mono({0,1,0,1,1,0,0,0,0,1,1},Cx{0.86602540378443865,0}) + frame.mono({0,0,1,0,0,0,0,0,0,1,0},Cx{0.5,0})));
   frame.set_component(0, 1, (frame.mono({1,0,0,0,0,0,0,1,0,0,0},Cx{1.,0}) + frame.mono({0,0,0,1,0,1,0,0,0,1,0},Cx{0.86602540378443865,0})));
@@ -86,114 +108,194 @@ int main(int argc, char** argv){
   frame.set_component(8, 0, (frame.mono({1,0,0,0,0,0,1,0,0,0,0},Cx{1.,0})));
   frame.set_component(8, 1, (frame.mono({1,0,0,0,0,0,0,1,0,0,0},Cx{1.,0})));
   frame.set_component(8, 2, (frame.mono({1,0,0,0,0,0,0,0,1,0,0},Cx{1.,0})));
-  frame.set_component(12, 0, (frame.mono({0,1,0,1,1,0,0,0,0,1,1},Cx{0.86602540378443865,0}) + frame.mono({0,0,1,0,0,0,0,0,0,1,0},Cx{-0.5,0})));
-  frame.set_component(12, 1, (frame.mono({0,0,0,1,0,1,0,0,0,1,0},Cx{0.86602540378443865,0})));
-  frame.set_component(16, 0, (frame.mono({0,1,0,1,1,0,0,0,0,1,1},Cx{-0.86602540378443865,0}) + frame.mono({0,0,1,0,0,0,0,0,0,1,0},Cx{-0.5,0})));
-  frame.set_component(16, 1, (frame.mono({0,0,0,1,0,1,0,0,0,1,0},Cx{-0.86602540378443865,0})));
+  frame.set_component(12, 0, (frame.mono({0,1,0,1,1,0,0,0,0,1,1},Cx{-0.86602540378443865,0}) + frame.mono({0,0,1,0,0,0,0,0,0,1,0},Cx{-0.5,0})));
+  frame.set_component(12, 1, (frame.mono({0,0,0,1,0,1,0,0,0,1,0},Cx{-0.86602540378443865,0})));
+  frame.set_component(16, 0, (frame.mono({0,1,0,1,1,0,0,0,0,1,1},Cx{0.86602540378443865,0}) + frame.mono({0,0,1,0,0,0,0,0,0,1,0},Cx{-0.5,0})));
+  frame.set_component(16, 1, (frame.mono({0,0,0,1,0,1,0,0,0,1,0},Cx{0.86602540378443865,0})));
   frame.set_component(20, 0, (frame.mono({1,0,0,0,0,0,1,0,0,0,0},Cx{1.,0}) + frame.mono({0,0,1,0,0,0,0,0,0,1,0},Cx{1.,0})));
   frame.set_component(20, 1, (frame.mono({1,0,0,0,0,0,0,1,0,0,0},Cx{1.,0})));
   frame.set_component(20, 2, (frame.mono({1,0,0,0,0,0,0,0,1,0,0},Cx{1.,0})));
+
+  // Distinct trace tables
   std::vector<DiracChain> sdn = sdn0();
   std::vector<LorentzNet> sln = sln0();
-  std::vector<std::vector<DChainTok>> chp = chp0(); std::vector<int> sdchR = sdchR0();
-  std::vector<DSlotOpt> optp = optp0(); std::vector<std::vector<int>> sdslR = sdslR0();
+  std::vector<std::vector<DChainTok>> chp = chp0();
+  std::vector<int> sdchR = sdchR0();
+  std::vector<DSlotOpt> optp = optp0();
+  std::vector<std::vector<int>> sdslR = sdslR0();
   const size_t NSD = sdchR.size();
-  std::vector<std::vector<DChainTok>> sdch(NSD); std::vector<std::vector<DSlot>> sdsl(NSD);
-  for(size_t k=0;k<NSD;++k){ sdch[k]=chp[sdchR[k]]; sdsl[k].reserve(sdslR[k].size());
-    for(int oi: sdslR[k]) sdsl[k].push_back(DSlot{optp[oi]}); }
-  const size_t NNET = 66;
+  std::vector<std::vector<DChainTok>> sdch(NSD);
+  std::vector<std::vector<DSlot>> sdsl(NSD);
+  for(size_t k = 0; k < NSD; ++k) {
+    sdch[k]=chp[sdchR[k]];
+    sdsl[k].reserve(sdslR[k].size());
+    for(int oi : sdslR[k]) sdsl[k].push_back(DSlot{optp[oi]});
+  }
+  const size_t NNET = 45;
   std::vector<std::vector<int>> sidxU = ntSidxU();
   std::vector<int> sidxR = ntSidxR();
   std::vector<std::vector<int>> sidx(NNET);
-  for(size_t i=0;i<NNET;++i) sidx[i]=sidxU[sidxR[i]];
+  for(size_t i = 0; i < NNET; ++i) sidx[i] = sidxU[sidxR[i]];
   std::vector<Cx> dscV = {Cx{130.5,0},Cx{0,130.5},Cx{-130.5,0},Cx{0,-130.5},Cx{13.5,0},Cx{0,13.5},Cx{-13.5,0},Cx{0,-13.5},Cx{-338.,0},Cx{0,-338.},Cx{338.,0},Cx{0,338.},Cx{-14.,0},Cx{0,-14.},Cx{14.,0},Cx{0,14.},Cx{112.,0},Cx{0,112.},Cx{-112.,0},Cx{0,-112.},Cx{-72.,0},Cx{0,-72.},Cx{72.,0},Cx{0,72.},Cx{-24.,0},Cx{0,-24.},Cx{24.,0},Cx{0,24.},Cx{96.,0},Cx{0,96.},Cx{-96.,0},Cx{0,-96.},Cx{54.,0},Cx{0,54.},Cx{-54.,0},Cx{0,-54.}};
   std::vector<std::vector<int>> dscU = ntDscU();
   std::vector<int> dscR = ntDscR();
   std::vector<std::vector<Cx>> dsc(NNET);
-  for(size_t i=0;i<NNET;++i){ const auto& r=dscU[dscR[i]]; dsc[i].reserve(r.size());
-    for(int k: r) dsc[i].push_back(dscV[k]); }
-  std::vector<DressingMono> sdrV = {{0,0,0},{0,0,1},{0,1,1},{1,1,1},{2,4},{2,5},{3,4},{3,5},{2,2},{2,3},{3,3},{2,6},{2,7},{3,6},{3,7},{0,0,8},{0,0,9},{0,1,8},{0,1,9},{1,1,8},{1,1,9}};
-  std::vector<std::vector<int>> sdrU = {{0,1,1,2,1,2,2,3,0,1,1,2,1,2,2,3,0,1,1,2,1,2,2,3,0,1,1,2,1,2,2,3},{0,1,1,2,1,2,2,3},{0,1,1,2,1,2,2,3,0,1,1,2,1,2,2,3},{4,5,5,6,7,7,6,7,7,4,5,5,6,7,7,6,7,7,4,5,5,6,7,7,6,7,7,4,5,5,6,7,7,6,7,7},{4,5,5,6,7,7,6,7,7},{4,5,5,6,7,7,6,7,7,4,5,5,6,7,7,6,7,7},{8,9,9,9,10,10,9,10,10,8,9,9,9,10,10,9,10,10,8,9,9,9,10,10,9,10,10,8,9,9,9,10,10,9,10,10},{8,9,9,9,10,10,9,10,10},{8,9,9,9,10,10,9,10,10,8,9,9,9,10,10,9,10,10},{11,12,12,13,14,14,13,14,14,11,12,12,13,14,14,13,14,14,11,12,12,13,14,14,13,14,14,11,12,12,13,14,14,13,14,14},{11,12,12,13,14,14,13,14,14},{11,12,12,13,14,14,13,14,14,11,12,12,13,14,14,13,14,14},{15,16,16,16,17,18,18,18,17,18,18,18,19,20,20,20,15,16,16,16,17,18,18,18,17,18,18,18,19,20,20,20,15,16,16,16,17,18,18,18,17,18,18,18,19,20,20,20,15,16,16,16,17,18,18,18,17,18,18,18,19,20,20,20},{15,16,16,16,17,18,18,18,17,18,18,18,19,20,20,20},{15,16,16,16,17,18,18,18,17,18,18,18,19,20,20,20,15,16,16,16,17,18,18,18,17,18,18,18,19,20,20,20}};
+  for(size_t i = 0; i < NNET; ++i) {
+    const auto& r = dscU[dscR[i]];
+    dsc[i].reserve(r.size());
+    for(int k : r) dsc[i].push_back(dscV[k]);
+  }
+  std::vector<DressingMono> sdrV = {{0,0,0},{0,0,1},{0,1,1},{1,1,1},{0,0,2},{0,0,3},{0,1,2},{0,1,3},{1,1,2},{1,1,3},{4,6},{4,7},{5,6},{5,7},{4,4},{4,5},{5,5},{4,8},{4,9},{5,8},{5,9}};
+  std::vector<std::vector<int>> sdrU = {{0,1,1,2,1,2,2,3,0,1,1,2,1,2,2,3,0,1,1,2,1,2,2,3,0,1,1,2,1,2,2,3},{0,1,1,2,1,2,2,3},{0,1,1,2,1,2,2,3,0,1,1,2,1,2,2,3},{4,5,5,5,6,7,7,7,6,7,7,7,8,9,9,9,4,5,5,5,6,7,7,7,6,7,7,7,8,9,9,9,4,5,5,5,6,7,7,7,6,7,7,7,8,9,9,9,4,5,5,5,6,7,7,7,6,7,7,7,8,9,9,9},{4,5,5,5,6,7,7,7,6,7,7,7,8,9,9,9,4,5,5,5,6,7,7,7,6,7,7,7,8,9,9,9},{10,11,11,12,13,13,12,13,13,10,11,11,12,13,13,12,13,13,10,11,11,12,13,13,12,13,13,10,11,11,12,13,13,12,13,13},{10,11,11,12,13,13,12,13,13,10,11,11,12,13,13,12,13,13},{14,15,15,15,16,16,15,16,16,14,15,15,15,16,16,15,16,16,14,15,15,15,16,16,15,16,16,14,15,15,15,16,16,15,16,16},{14,15,15,15,16,16,15,16,16},{14,15,15,15,16,16,15,16,16,14,15,15,15,16,16,15,16,16},{17,18,18,19,20,20,19,20,20,17,18,18,19,20,20,19,20,20,17,18,18,19,20,20,19,20,20,17,18,18,19,20,20,19,20,20},{17,18,18,19,20,20,19,20,20},{17,18,18,19,20,20,19,20,20,17,18,18,19,20,20,19,20,20}};
   std::vector<int> sdrR = ntSdrR();
   std::vector<std::vector<DressingMono>> sdr(NNET);
-  for(size_t i=0;i<NNET;++i){ const auto& r=sdrU[sdrR[i]]; sdr[i].reserve(r.size());
-    for(int k: r) sdr[i].push_back(sdrV[k]); }
+  for(size_t i = 0; i < NNET; ++i) {
+    const auto& r = sdrU[sdrR[i]];
+    sdr[i].reserve(r.size());
+    for(int k : r) sdr[i].push_back(sdrV[k]);
+  }
+
+  // Add all denominators to the Frame (idempotent, so each distinct trace is enough)
   frame.add_denominators(sln);
+  {
+    std::vector<LorentzNet> optNets;
+    for(const DSlotOpt &o : optp)
+      if(!o.netFacs.empty()) optNets.push_back(LorentzNet{LorentzTerm{Cx{1,0}, o.netFacs}});
+    frame.add_denominators(optNets);
+  }
+
+  // Concurrency and profiling
   const bool ntprof = numtracer::env_flag("NT_GEN_PROFILE");
-  unsigned workersA=std::thread::hardware_concurrency(); if(!workersA)workersA=4u;
-  if(const long v=numtracer::env_int("NT_GEN_MAXW",0); v>0&&(unsigned long)v<workersA) workersA=(unsigned)v;
-  unsigned workersB=workersA; if(const long v=numtracer::env_int("NT_GEN_MAXW_B",0); v>0) workersB=(unsigned)v;
+  unsigned workersA = std::thread::hardware_concurrency();
+  if(!workersA) workersA = 4u;
+  if(const long v = numtracer::env_int("NT_GEN_MAXW",0); v > 0 && (unsigned long)v < workersA) workersA = (unsigned)v;
+  unsigned workersB = workersA;
+  if(const long v = numtracer::env_int("NT_GEN_MAXW_B",0); v > 0) workersB = (unsigned)v;
   const long NSUB = 240;
   long nCache = 240;
-  if(const long v=numtracer::env_int("NT_GEN_MEMO_MAX",-1); v>=0) nCache=std::min<long>(v,NSUB);
+  if(const long v = numtracer::env_int("NT_GEN_MEMO_MAX",-1); v >= 0) nCache = std::min<long>(v,NSUB);
+
+  // Tracing helper
   const Frame &cframe = frame;
-  auto trace=[&](int k)->Poly{
+  auto trace = [&](int k)->Poly{
     return sdch[k].empty()
       ? cframe.trace(sdn[k], sln[k])
       : cframe.trace_structural(sdch[k], sdsl[k], sln[k]);
   };
-  auto tA=std::chrono::steady_clock::now();
+
+  // ---------------------------------------------------------------------------------------------
+  // PHASE A: contract each distinct trace.
+  // ---------------------------------------------------------------------------------------------
+
+  auto tA = std::chrono::steady_clock::now();
   std::vector<Poly> traceTable = frame.contract_traces<Poly>(nCache, workersA, trace);
-  if(ntprof){ std::size_t tb=0; for(auto &p: traceTable) tb+=poly_bytes(p);
-    std::fprintf(stderr,"[num] phase A: %ld distinct traces, %ld cached, table %.1f MB, %.1f s (W=%u)\n",
-      NSUB, nCache, tb/1048576.0, std::chrono::duration<double>(std::chrono::steady_clock::now()-tA).count(), workersA); }
-#if defined(__GLIBC__)
-  { const double rssPre = ntRssMB(); malloc_trim(0);
-    if(ntprof) std::fprintf(stderr,"[num] arena trim after phase A: RSS %.0f -> %.0f MB\n", rssPre, ntRssMB()); }
-#endif
-  auto tB=std::chrono::steady_clock::now();
+  if(ntprof) {
+    std::size_t tb = 0;
+    for(auto &p : traceTable) tb += poly_bytes(p);
+    std::fprintf(stderr, "[num] phase A: %ld distinct traces, %ld cached, table %.1f MB, %.1f s (W=%u)\n",
+        NSUB, nCache, tb/1048576.0, std::chrono::duration<double>(std::chrono::steady_clock::now()-tA).count(), workersA);
+  }
+  #if defined(__GLIBC__)
+  {
+    const double rssPre = ntRssMB();
+    malloc_trim(0);
+    if(ntprof)
+      std::fprintf(stderr, "[num] arena trim after phase A: RSS %.0f -> %.0f MB\n", rssPre, ntRssMB());
+  }
+  #endif
+
+  // ---------------------------------------------------------------------------------------------
+  // PHASE B: fold the distinct traces into the nets, lower to GenProg, and emit the kernel.
+  // ---------------------------------------------------------------------------------------------
+
+  auto tB = std::chrono::steady_clock::now();
   std::vector<SUNNet> colnetsU = ntColNets();
   std::vector<int> colR = ntColR();
   std::vector<numtracer::Cx> colvU(colnetsU.size());
-  for(size_t i=0;i<colnetsU.size();++i) colvU[i]=sun_value(colnetsU[i]);
-  std::vector<numtracer::Cx> colv(66);
-  for(int i=0;i<66;++i) colv[i]=colvU[colR[i]];
+  for(size_t i = 0; i < colnetsU.size(); ++i) colvU[i] = sun_value(colnetsU[i]);
+  std::vector<numtracer::Cx> colv(45);
+  for(int i = 0; i < 45; ++i) colv[i] = colvU[colR[i]];
   std::vector<std::vector<int>> groups = ntGroups();
   // The GLOBAL SYMBOL environment the lowering interns fundamental symbols into.
   GlobalEnv genv;
   std::vector<GenProg> progs;
   std::vector<int> realOnly = {0,0,0,0,0,0};
   long netWindow = numtracer::engine::net_window((long)sidx.size(), workersB);
-  numtracer::engine::check_group_partition(groups, 66);
-  frame.fold_groups_streaming_dressed(sidx, dsc, sdr, groups, traceTable, nCache, workersB, netWindow, trace,
-    [&](int d, DressedPoly &&m){ return scaleCx(m, colv[d]); },
-    [&](size_t gi, DressedPoly &&acc){ progs.push_back(to_genprog(acc, genv, realOnly[gi]!=0)); });
-  if(ntprof) std::fprintf(stderr,"[num] phase B+lower: %d nets in %d groups, window %ld, %.1f s (W=%u)\n", 66, 6, netWindow, std::chrono::duration<double>(std::chrono::steady_clock::now()-tB).count(), workersB);
-  { std::vector<Poly> dead; traceTable.swap(dead); }
+  numtracer::engine::check_group_partition(groups, 45);
+  frame.fold_groups_streaming_dressed(
+      sidx, dsc, sdr, groups, traceTable, nCache, workersB, netWindow, trace,
+      [&](int d, DressedPoly &&m){ return scaleCx(m, colv[d]); },
+      [&](size_t gi, DressedPoly &&acc){ progs.push_back(to_genprog(acc, genv, realOnly[gi]!=0)); });
+  if(ntprof)
+    std::fprintf(stderr, "[num] phase B+lower: %d nets in %d groups, window %ld, %.1f s (W=%u)\n", 45, 6, netWindow,
+                 std::chrono::duration<double>(std::chrono::steady_clock::now()-tB).count(), workersB);
+  // Release the trace table: it is dead after the group fold.
+  traceTable = {}; 
+
+  // ---------------------------------------------------------------------------------------------
+  // EMIT: render and write the kernel header
+  // ---------------------------------------------------------------------------------------------
+
   const auto tEmit = std::chrono::steady_clock::now();
   FillFormulas fm;
-  fm.var = [](int id)->std::string{
+  fm.var = [](int id)->std::string {
     if(id==0) return "l1";
-    if(id==1) return "cos(SPhi)";
-    if(id==2) return "sqrt(1. - S1 * sin(SPhi))";
-    if(id==3) return "sqrt(1. + S1 * sin(SPhi))";
-    if(id==4) return "sqrt(powr<-1>(1. - powr<2>(S1) * powr<2>(sin(SPhi))))";
-    if(id==5) return "sqrt(1. - powr<2>(S1) * powr<2>(cos(SPhi)) * powr<-1>(1. - powr<2>(S1) * powr<2>(sin(SPhi))))";
+    if(id==1) return "ntkt0";
+    if(id==2) return "sqrt(1. - ntkt1 * S1)";
+    if(id==3) return "sqrt(1. + ntkt1 * S1)";
+    if(id==4) return "powr<-1>(sqrt(1. - powr<2>(ntkt1) * powr<2>(S1)))";
+    if(id==5) return "sqrt(1. - powr<2>(ntkt0) * powr<2>(S1) * powr<-1>(1. - powr<2>(ntkt1) * powr<2>(S1)))";
     if(id==6) return "cos1";
     if(id==7) return "sqrt(1. - powr<2>(cos1)) * cos2";
     if(id==8) return "sqrt(1. - powr<2>(cos1)) * sqrt(1. - powr<2>(cos2))";
     if(id==9) return "S0";
     if(id==10) return "S1";
     return "0.0"; };
-  fm.inv = [&](int id)->std::string{ return "1.0/(" + frame.denominator_cpp(id) + ")"; };
-  fm.dress = [](int id)->std::string{ return "dr_" + std::to_string(id); };
+  fm.prologue = "  [[maybe_unused]] const auto ntkt0 = cos(SPhi);\n  [[maybe_unused]] const auto ntkt1 = sin(SPhi);\n";
+  auto ntDen = [&](int id)->const Poly& {
+    const auto &d = frame.denominators();
+    if(id < 0 || (size_t)id >= d.size() || d[(size_t)id].empty())
+      throw std::runtime_error("projector atom " + std::to_string(id) + " is read, but no projector registered its denominator");
+    return d[(size_t)id]; };
+  fm.inv = [&](int id)->std::string { ntDen(id); return "1.0/(" + frame.denominator_cpp(id) + ")"; };
+  fm.dress = [](int id)->std::string { return "dr_" + std::to_string(id); };
   std::cout << "// GENERATED by gen_lambda3d_small_num.cpp — do not edit.\n";
-  std::cout << "#pragma once\n#include <cmath>\n#include <complex>\nnamespace DiFfRG { namespace " << hns << " {\n";
+  std::cout << "#pragma once\n#include <cmath>\n#include <complex>\n";
+  numtracer::codegen::emit_fma_macros(std::cout);
+  const bool ntZeroTraces = std::any_of(progs.begin(), progs.end(), zero_program);
+  if(ntZeroTraces) emit_zero_type(std::cout);
+  std::cout << "namespace DiFfRG { namespace " << hns << " {\n";
+  if(ntZeroTraces) std::cout << "using ::numtracer::zero_trace::nt_zero_t;\n";
   std::cout << "#ifndef NT_TRACE_COMPLEX\n#define NT_TRACE_COMPLEX std::complex<double>\n#endif\nusing nt_complex_t = NT_TRACE_COMPLEX;\n";
   std::cout << "template<int N> " << decor << " double powr(double x){ double r=1.0; for(int i=0;i<(N<0?-N:N);++i) r*=x; return N<0?1.0/r:r; }\n";
   emit_env_layout(std::cout, genv);
   std::cout << "static inline constexpr int nenv = " << genv.syms.size() << ";\n";
   emit_fill(std::cout, genv, "fill", "[[maybe_unused]] double l1, [[maybe_unused]] double cos1, [[maybe_unused]] double cos2, [[maybe_unused]] double S0, [[maybe_unused]] double S1, [[maybe_unused]] double SPhi, [[maybe_unused]] double dr_0, [[maybe_unused]] double dr_1, [[maybe_unused]] double dr_2, [[maybe_unused]] double dr_3, [[maybe_unused]] double dr_4, [[maybe_unused]] double dr_5, [[maybe_unused]] double dr_6, [[maybe_unused]] double dr_7, [[maybe_unused]] double dr_8, [[maybe_unused]] double dr_9", fm, decor);
-  { std::unordered_map<std::string,std::string> seen; seen.reserve((size_t)6);
-    for(int i=0;i<6;++i){
-      const std::string nm = "tr"+std::to_string(i);
-      std::ostringstream os; emit_cpp(os, progs[i], nm, decor);
-      std::string s = os.str(); std::string body = s.substr(s.find('{'));
+  {
+    std::unordered_map<std::string,std::string> seen;
+    seen.reserve((size_t)6);
+    for(int i = 0; i < 6; ++i) {
+      const std::string nm = "tr" + std::to_string(i);
+      std::ostringstream os;
+      emit_cpp(os, progs[i], nm, decor);
+      std::string s = os.str();
+      std::string body = s.substr(s.find('{'));
       auto it = seen.find(body);
-      if(it==seen.end()){ seen.emplace(std::move(body), nm); std::cout << s; }
-      else { const std::string sig = s.substr(0, s.find(" "+nm+"(")); const std::string rt = sig.substr(sig.rfind(' ')+1);
-        std::cout << decor << " " << rt << " " << nm << "(const double *f) { return " << it->second << "(f); }\n"; } } }
+      if(it == seen.end()) {
+        seen.emplace(std::move(body), nm);
+        std::cout << s;
+      }
+      else {
+        const std::string sig = s.substr(0, s.find(" " + nm + "("));
+        const std::string rt = sig.substr(sig.rfind(' ') + 1);
+        std::cout << kLazyPrefix << decor << " " << rt << " " << nm << "(const double *f) { return " << it->second << "(f); }\n";
+      }
+    }
+  }
   std::cout << "}} // namespace DiFfRG::" << hns << "\n";
-  if(ntprof) std::fprintf(stderr,"[num] emission: %.1f s\n", std::chrono::duration<double>(std::chrono::steady_clock::now()-tEmit).count());
+  if(ntprof)
+    std::fprintf(stderr, "[num] emission: %.1f s\n",
+                 std::chrono::duration<double>(std::chrono::steady_clock::now()-tEmit).count());
+
   return 0;
 }

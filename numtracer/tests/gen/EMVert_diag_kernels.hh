@@ -40,7 +40,7 @@ static inline void fill(double *f, [[maybe_unused]] double p01, [[maybe_unused]]
   f[9] = sqrt(1. - powr<2>(cos1)) * ntkt0;
   f[10] = f0;
 }
-static inline double tr0([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr0([[maybe_unused]] const double *f) {
   const double s0 = 1.5;
   const double s1 = 0.86602540378444004;
   const double s2 = f[9];

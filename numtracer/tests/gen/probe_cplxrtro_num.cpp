@@ -11,7 +11,7 @@
 #include <cstring>
 #include "Cplxrtro_num_kernels.hh"
 template<int N, class T> static inline T powr(T x){ T r=T(1); int n=N<0?-N:N; for(int i=0;i<n;++i) r*=x; return N<0?T(1)/r:r; }
-using std::pow; using std::sqrt; using std::sin; using std::cos; using std::tan; using std::exp; using std::log; using std::fma; using std::fabs; using std::min; using std::max;
+using std::pow; using std::sqrt; using std::sin; using std::cos; using std::tan; using std::atan2; using std::exp; using std::log; using std::fma; using std::fabs; using std::min; using std::max;
 static inline std::complex<double> fma(const std::complex<double>&a,const std::complex<double>&b,const std::complex<double>&c){return a*b+c;}
 template<class T> using complex = std::complex<T>;
 static inline double ntStub(double seed, double x){ double h = std::sin(seed*0.1031 + x*0.3127 + 1.7)*43758.5453; return 0.4 + 0.5*(h - std::floor(h)); }
@@ -54,7 +54,7 @@ int main(int argc, char** argv){
   std::mt19937_64 rng(12345); std::uniform_real_distribution<double> U(0.25,3.0),Uc(-0.9,0.9),Uph(0.1,6.2);
   double mim=0,mdiff=0,mre=0,mrim=0,mrdiff=0,mrrep=0; long ok=0, nrep=0;
   for(int n=0;n<4000;++n){ double l0 = U(rng); double l1 = U(rng); double cos1 = Uc(rng); double p0 = U(rng); double p = U(rng); double muq = U(rng); double Ep = U(rng);
-    std::complex<double> f = probe_full(l0, l1, cos1, p0, p, muq, Ep); double pj = probe_proj(l0, l1, cos1, p0, p, muq, Ep);
+    std::complex<double> f(probe_full(l0, l1, cos1, p0, p, muq, Ep)); double pj = probe_proj(l0, l1, cos1, p0, p, muq, Ep);
     double rp = probe_repart(l0, l1, cos1, p0, p, muq, Ep);
     double im=std::imag(f), re=std::real(f), df=std::abs(f-pj);
     { double rr = std::fabs(rp-re)/(std::abs(f)+1.0);

@@ -9,7 +9,8 @@ namespace numtracer_kernels
   class Diagfusertref_num_kernel
   {
     public:
-    static inline auto kernel(const double& l0, const double& l1, const double& cos1, const double& p0, const double& p, const auto& Z, const auto& Gu, const auto& Gd)
+    template<typename T6, typename T7, typename T8>
+    static inline auto kernel(const double& l0, const double& l1, const double& cos1, const double& p0, const double& p, const T6& Z, const T7& Gu, const T8& Gd)
     {
       using namespace numtracer;
       using namespace numtracer::compute;
@@ -21,7 +22,8 @@ namespace numtracer_kernels
       return fma(powr<2>(_interp1), _interp3 * numtracer_kernels::diagfusertref_num::tr0(fenv), fma(powr<2>(_interp2), _interp3 * numtracer_kernels::diagfusertref_num::tr0(fenv), 0.));
     }
 
-    static inline auto constant(const double& p, const auto& Z, const auto& Gu, const auto& Gd)
+    template<typename T2, typename T3, typename T4>
+    static inline auto constant(const double& p, const T2& Z, const T3& Gu, const T4& Gd)
     {
       return 0.;
     }

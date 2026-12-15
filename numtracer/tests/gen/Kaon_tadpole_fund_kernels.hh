@@ -16,7 +16,7 @@ template<int N> static inline double powr(double x){ double r=1.0; for(int i=0;i
 static inline constexpr int nenv = 0;
 static inline void fill(double *f, [[maybe_unused]] double l1, [[maybe_unused]] double cos1, [[maybe_unused]] double p) {
 }
-static inline double tr0([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr0([[maybe_unused]] const double *f) {
   return (6);
 }
 }} // namespace DiFfRG::kaon_tadpole_fund

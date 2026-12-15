@@ -24,7 +24,7 @@ static inline void fill(double *f, [[maybe_unused]] double p0, [[maybe_unused]] 
   f[2] = p;
   f[3] = 1.0/((1.00000000000000000e+00)*(p0)*(p0) + (1.00000000000000000e+00)*(p)*(p));
 }
-static inline double tr0([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr0([[maybe_unused]] const double *f) {
   const double s0 = f[3];
   const double s1 = f[2];
   const double s2 = s1*s1;

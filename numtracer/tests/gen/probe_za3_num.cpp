@@ -11,7 +11,7 @@
 #include <cstring>
 #include "ZA3_num_kernels.hh"
 template<int N, class T> static inline T powr(T x){ T r=T(1); int n=N<0?-N:N; for(int i=0;i<n;++i) r*=x; return N<0?T(1)/r:r; }
-using std::pow; using std::sqrt; using std::sin; using std::cos; using std::tan; using std::exp; using std::log; using std::fma; using std::fabs; using std::min; using std::max;
+using std::pow; using std::sqrt; using std::sin; using std::cos; using std::tan; using std::atan2; using std::exp; using std::log; using std::fma; using std::fabs; using std::min; using std::max;
 static inline std::complex<double> fma(const std::complex<double>&a,const std::complex<double>&b,const std::complex<double>&c){return a*b+c;}
 template<class T> using complex = std::complex<T>;
 static inline double ntStub(double seed, double x){ double h = std::sin(seed*0.1031 + x*0.3127 + 1.7)*43758.5453; return 0.4 + 0.5*(h - std::floor(h)); }
@@ -27,12 +27,12 @@ static inline auto probe_full(const double& l1, const double& cos1, const double
   const double cosl1p2 = 0.5 * (-cos1 + sqrt(3. - 3. * powr<2>(cos1)) * cos2);
   const double cosl1p3 = 0.5 * (-cos1 - sqrt(3. - 3. * powr<2>(cos1)) * cos2);
   double fenv[(DiFfRG::za3_num::nenv) > 0 ? (DiFfRG::za3_num::nenv) : 1];
-  const double dr_0 = ntStub(30415., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
-  const double dr_1 = -sqrt(powr<-1>(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p))) * ntStub(80376., 1. * powr<2>(k) + 1.618033988749895 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p))) * ntStub(85453., 1. * k) - ntStub(85453., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
-  const double dr_2 = ntStub(30415., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-  const double dr_3 = -sqrt(powr<-1>(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))) * ntStub(80376., 1. * powr<2>(k) + 1.618033988749895 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))) * ntStub(85453., 1. * k) - ntStub(85453., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-  const double dr_4 = ntStub(30415., 1. * l1);
-  const double dr_5 = -powr<-1>(l1) * ntStub(80376., 1. * powr<2>(k) + 1.618033988749895 * powr<2>(l1)) * ntStub(85453., 1. * k) - ntStub(85453., 1. * l1);
+  const double dr_0 = ntStub(30415., 1. * l1);
+  const double dr_1 = -powr<-1>(l1) * ntStub(80376., 1. * powr<2>(k) + 1.618033988749895 * powr<2>(l1)) * ntStub(85453., 1. * k) - ntStub(85453., 1. * l1);
+  const double dr_2 = ntStub(30415., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
+  const double dr_3 = -powr<-1>(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p))) * ntStub(80376., 1. * powr<2>(k) + 1.618033988749895 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p))) * ntStub(85453., 1. * k) - ntStub(85453., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
+  const double dr_4 = ntStub(30415., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+  const double dr_5 = -powr<-1>(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))) * ntStub(80376., 1. * powr<2>(k) + 1.618033988749895 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))) * ntStub(85453., 1. * k) - ntStub(85453., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
   DiFfRG::za3_num::fill(fenv, l1, cos1, cos2, p, dr_0, dr_1, dr_2, dr_3, dr_4, dr_5);
   const auto _interp1 = ntStub(12206., 0.816496580927726 * sqrt(powr<2>(l1) - cosl1p1 * l1 * p + powr<2>(p)));
   const auto _interp2 = ntStub(12206., 0.816496580927726 * sqrt(powr<2>(l1) - (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
@@ -77,10 +77,10 @@ static inline auto probe_full(const double& l1, const double& cos1, const double
   const auto _den2 = powr<-2>(_interp20 * _interp21 + _interp19 * powr<2>(l1));
   const auto _den3 = powr<-2>(_interp21 * _interp35 + _interp34 * powr<2>(l1));
   const auto _den4 = powr<-1>(_interp20 * _interp30 + _interp29 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-  const auto _den5 = -powr<-1>(_interp30 * _interp35 + _interp36 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+  const auto _den5 = powr<-1>(_interp30 * _interp35 + _interp36 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
   const auto _den6 = powr<-2>(powr<2>(_interp9) + powr<2>(_interp5 * _interp6 + _interp10 * l1));
   const auto _den7 = powr<-1>(_interp20 * _interp26 + _interp25 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
-  const auto _den8 = -powr<-1>(_interp26 * _interp35 + _interp37 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
+  const auto _den8 = powr<-1>(_interp26 * _interp35 + _interp37 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
   const auto _den9 = powr<-1>(powr<2>(_interp11) + powr<2>(_interp12 * _interp5 + _interp13 * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))));
   const auto _den10 = powr<-1>(powr<2>(_interp14) + powr<2>(_interp16) * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)) + _interp15 * _interp5 * (_interp15 * _interp5 + 2. * _interp16 * sqrt(powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p))));
   const auto _cse1 = powr<-1>(l1);
@@ -100,12 +100,12 @@ static inline auto probe_proj(const double& l1, const double& cos1, const double
   const double cosl1p2 = 0.5 * (-cos1 + sqrt(3. - 3. * powr<2>(cos1)) * cos2);
   const double cosl1p3 = 0.5 * (-cos1 - sqrt(3. - 3. * powr<2>(cos1)) * cos2);
   double fenv[(DiFfRG::za3_num::nenv) > 0 ? (DiFfRG::za3_num::nenv) : 1];
-  const double dr_0 = ntStub(30415., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
-  const double dr_1 = -sqrt(powr<-1>(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p))) * ntStub(80376., 1. * powr<2>(k) + 1.618033988749895 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p))) * ntStub(85453., 1. * k) - ntStub(85453., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
-  const double dr_2 = ntStub(30415., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-  const double dr_3 = -sqrt(powr<-1>(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))) * ntStub(80376., 1. * powr<2>(k) + 1.618033988749895 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))) * ntStub(85453., 1. * k) - ntStub(85453., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-  const double dr_4 = ntStub(30415., 1. * l1);
-  const double dr_5 = -powr<-1>(l1) * ntStub(80376., 1. * powr<2>(k) + 1.618033988749895 * powr<2>(l1)) * ntStub(85453., 1. * k) - ntStub(85453., 1. * l1);
+  const double dr_0 = ntStub(30415., 1. * l1);
+  const double dr_1 = -powr<-1>(l1) * ntStub(80376., 1. * powr<2>(k) + 1.618033988749895 * powr<2>(l1)) * ntStub(85453., 1. * k) - ntStub(85453., 1. * l1);
+  const double dr_2 = ntStub(30415., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
+  const double dr_3 = -powr<-1>(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p))) * ntStub(80376., 1. * powr<2>(k) + 1.618033988749895 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p))) * ntStub(85453., 1. * k) - ntStub(85453., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
+  const double dr_4 = ntStub(30415., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+  const double dr_5 = -powr<-1>(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))) * ntStub(80376., 1. * powr<2>(k) + 1.618033988749895 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))) * ntStub(85453., 1. * k) - ntStub(85453., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
   DiFfRG::za3_num::fill(fenv, l1, cos1, cos2, p, dr_0, dr_1, dr_2, dr_3, dr_4, dr_5);
   const auto _interp1 = ntRe(DiFfRG::za3_num::tr1(fenv));
   const auto _interp2 = ntStub(13076., 0.5 * sqrt(2. * powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + 3. * powr<2>(p)));
@@ -134,12 +134,12 @@ static inline auto probe_proj(const double& l1, const double& cos1, const double
   const auto _interp25 = ntStub(20621., 1.02 * k);
   const auto _interp26 = ntStub(95661., 1. * k);
   const auto _den1 = powr<-1>(1. + powr<6>(k));
-  const auto _den2 = powr<-2>(_interp5 * _interp6 + _interp4 * powr<2>(l1));
-  const auto _den3 = powr<-2>(_interp22 * _interp6 + _interp21 * powr<2>(l1));
+  const auto _den2 = powr<-2>(_interp22 * _interp6 + _interp21 * powr<2>(l1));
+  const auto _den3 = powr<-2>(_interp5 * _interp6 + _interp4 * powr<2>(l1));
   const auto _den4 = powr<-1>(_interp16 * _interp5 + _interp15 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-  const auto _den5 = -powr<-1>(_interp16 * _interp22 + _interp23 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+  const auto _den5 = powr<-1>(_interp16 * _interp22 + _interp23 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
   const auto _den6 = powr<-1>(_interp11 * _interp5 + _interp10 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
-  const auto _den7 = -powr<-1>(_interp11 * _interp22 + _interp24 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
+  const auto _den7 = powr<-1>(_interp11 * _interp22 + _interp24 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
   const auto _cse1 = powr<-2>(p);
   const auto _cse2 = _interp5 * _interp7;
   const auto _cse3 = -_interp5;
@@ -148,7 +148,7 @@ static inline auto probe_proj(const double& l1, const double& cos1, const double
   const auto _cse6 = _cse5 + _interp8;
   const auto _cse7 = _cse6 * _interp6;
   const auto _cse8 = _cse2 + _cse7;
-  return fma(-0.005050505050505051, _cse1 * _cse8 * _den2 * _den4 * _den6 * _interp12 * _interp13 * _interp14 * _interp3, fma(-0.005050505050505051, _cse1 * _cse8 * _den2 * _den6 * _interp1 * _interp2 * _interp3, fma(-0.0101010101010101, _cse1 * _den3 * _den5 * _den7 * _interp17 * _interp18 * _interp19 * _interp20 * ((50. * (-_interp22 + _interp25) + _interp26) * _interp6 + _interp22 * _interp7), 0.)));
+  return fma(-0.005050505050505051, _cse1 * _cse8 * _den3 * _den4 * _den6 * _interp12 * _interp13 * _interp14 * _interp3, fma(-0.005050505050505051, _cse1 * _cse8 * _den3 * _den6 * _interp1 * _interp2 * _interp3, fma(-0.0101010101010101, _cse1 * _den2 * _den5 * _den7 * _interp17 * _interp18 * _interp19 * _interp20 * ((50. * (-_interp22 + _interp25) + _interp26) * _interp6 + _interp22 * _interp7), 0.)));
 }
 static inline auto probe_repart(const double& l1, const double& cos1, const double& cos2, const double& p, const double& k)
 {
@@ -156,12 +156,12 @@ static inline auto probe_repart(const double& l1, const double& cos1, const doub
   const double cosl1p2 = 0.5 * (-cos1 + sqrt(3. - 3. * powr<2>(cos1)) * cos2);
   const double cosl1p3 = 0.5 * (-cos1 - sqrt(3. - 3. * powr<2>(cos1)) * cos2);
   double fenv[(DiFfRG::za3_num::nenv) > 0 ? (DiFfRG::za3_num::nenv) : 1];
-  const double dr_0 = ntStub(30415., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
-  const double dr_1 = -sqrt(powr<-1>(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p))) * ntStub(80376., 1. * powr<2>(k) + 1.618033988749895 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p))) * ntStub(85453., 1. * k) - ntStub(85453., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
-  const double dr_2 = ntStub(30415., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-  const double dr_3 = -sqrt(powr<-1>(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))) * ntStub(80376., 1. * powr<2>(k) + 1.618033988749895 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))) * ntStub(85453., 1. * k) - ntStub(85453., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-  const double dr_4 = ntStub(30415., 1. * l1);
-  const double dr_5 = -powr<-1>(l1) * ntStub(80376., 1. * powr<2>(k) + 1.618033988749895 * powr<2>(l1)) * ntStub(85453., 1. * k) - ntStub(85453., 1. * l1);
+  const double dr_0 = ntStub(30415., 1. * l1);
+  const double dr_1 = -powr<-1>(l1) * ntStub(80376., 1. * powr<2>(k) + 1.618033988749895 * powr<2>(l1)) * ntStub(85453., 1. * k) - ntStub(85453., 1. * l1);
+  const double dr_2 = ntStub(30415., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
+  const double dr_3 = -powr<-1>(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p))) * ntStub(80376., 1. * powr<2>(k) + 1.618033988749895 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p))) * ntStub(85453., 1. * k) - ntStub(85453., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p - 2. * cosl1p2 * l1 * p + powr<2>(p)));
+  const double dr_4 = ntStub(30415., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+  const double dr_5 = -powr<-1>(sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))) * ntStub(80376., 1. * powr<2>(k) + 1.618033988749895 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))) * ntStub(85453., 1. * k) - ntStub(85453., 1. * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
   DiFfRG::za3_num::fill(fenv, l1, cos1, cos2, p, dr_0, dr_1, dr_2, dr_3, dr_4, dr_5);
   const auto _interp1 = ntIm(DiFfRG::za3_num::tr3(fenv));
   const auto _interp2 = ntStub(12206., 0.816496580927726 * sqrt(powr<2>(l1) - cosl1p1 * l1 * p + powr<2>(p)));
@@ -210,10 +210,10 @@ static inline auto probe_repart(const double& l1, const double& cos1, const doub
   const auto _den2 = powr<-2>(_interp22 * _interp23 + _interp21 * powr<2>(l1));
   const auto _den3 = powr<-2>(_interp23 * _interp39 + _interp38 * powr<2>(l1));
   const auto _den4 = powr<-1>(_interp22 * _interp33 + _interp32 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
-  const auto _den5 = -powr<-1>(_interp33 * _interp39 + _interp40 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
+  const auto _den5 = powr<-1>(_interp33 * _interp39 + _interp40 * (powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p)));
   const auto _den6 = powr<-2>(powr<2>(_interp10) + powr<2>(_interp6 * _interp7 + _interp11 * l1));
   const auto _den7 = powr<-1>(_interp22 * _interp28 + _interp27 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
-  const auto _den8 = -powr<-1>(_interp28 * _interp39 + _interp41 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
+  const auto _den8 = powr<-1>(_interp28 * _interp39 + _interp41 * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)));
   const auto _den9 = powr<-1>(powr<2>(_interp12) + powr<2>(_interp13 * _interp6 + _interp14 * sqrt(powr<2>(l1) - 2. * cosl1p1 * l1 * p + powr<2>(p))));
   const auto _den10 = powr<-1>(powr<2>(_interp15) + powr<2>(_interp17) * (powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p)) + _interp16 * _interp6 * (_interp16 * _interp6 + 2. * _interp17 * sqrt(powr<2>(l1) - 2. * (cosl1p1 + cosl1p2) * l1 * p + powr<2>(p))));
   const auto _cse1 = powr<-1>(l1);
@@ -234,7 +234,7 @@ int main(int argc, char** argv){
   std::mt19937_64 rng(12345); std::uniform_real_distribution<double> U(0.25,3.0),Uc(-0.9,0.9),Uph(0.1,6.2);
   double mim=0,mdiff=0,mre=0,mrim=0,mrdiff=0,mrrep=0; long ok=0, nrep=0;
   for(int n=0;n<4000;++n){ double l1 = U(rng); double cos1 = Uc(rng); double cos2 = Uc(rng); double p = U(rng); double k = U(rng);
-    std::complex<double> f = probe_full(l1, cos1, cos2, p, k); double pj = probe_proj(l1, cos1, cos2, p, k);
+    std::complex<double> f(probe_full(l1, cos1, cos2, p, k)); double pj = probe_proj(l1, cos1, cos2, p, k);
     double rp = probe_repart(l1, cos1, cos2, p, k);
     double im=std::imag(f), re=std::real(f), df=std::abs(f-pj);
     { double rr = std::fabs(rp-re)/(std::abs(f)+1.0);

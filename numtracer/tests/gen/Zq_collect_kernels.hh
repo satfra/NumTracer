@@ -35,7 +35,7 @@ static inline void fill(double *f, [[maybe_unused]] double l1, [[maybe_unused]] 
   f[5] = dr_1;
   f[6] = dr_3;
 }
-static inline double tr0([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr0([[maybe_unused]] const double *f) {
   const double s0 = f[1];
   const double s1 = s0*s0;
   const double s2 = f[3];
@@ -65,7 +65,7 @@ static inline double tr0([[maybe_unused]] const double *f) {
   const double s36 = s34*(-32);
   return s36;
 }
-static inline nt_complex_t tr1([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr1([[maybe_unused]] const double *f) {
   const double s0 = f[3];
   const double s1 = f[2];
   const double s2 = f[1];

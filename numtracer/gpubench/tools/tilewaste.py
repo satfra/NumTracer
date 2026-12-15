@@ -217,7 +217,7 @@ def find_p_grid_size(app: Path, default: int = 64) -> tuple[int, str]:
 
 def flow_integrator(flow_dir: Path) -> str | None:
     for hh in sorted(flow_dir.glob("*.hh")):
-        if hh.name in ("kernel.hh", "kernel_impl.hh", "kernels.hh", "numtrace_verdict.hh"):
+        if hh.name in ("kernel.hh", "kernel_impl.hh", "kernels.hh") or hh.name.startswith("numtrace_verdict"):
             continue
         txt = hh.read_text(errors="ignore")
         for name in INTEGRATORS:

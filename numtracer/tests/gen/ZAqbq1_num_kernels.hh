@@ -55,7 +55,7 @@ static inline void fill(double *f, [[maybe_unused]] double l1, [[maybe_unused]] 
   f[15] = dr_8;
   f[16] = dr_9;
 }
-static inline nt_complex_t tr0([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr0([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = s0*s0;
   const double s2 = f[2];
@@ -146,7 +146,7 @@ static inline nt_complex_t tr0([[maybe_unused]] const double *f) {
   const double s127 = s125*(124.70765814496001);
   return nt_complex_t{0.0, s127};
 }
-static inline nt_complex_t tr1([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr1([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[2];
   const double s2 = s0*s0;
@@ -216,7 +216,7 @@ static inline nt_complex_t tr1([[maybe_unused]] const double *f) {
   const double s101 = s99*(-16);
   return nt_complex_t{0.0, s101};
 }
-static inline nt_complex_t tr2([[maybe_unused]] const double *f) {
+template <int = 0> static inline nt_complex_t tr2([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[2];
   const double s2 = s0*s0;
@@ -284,7 +284,7 @@ static inline nt_complex_t tr2([[maybe_unused]] const double *f) {
   const double s98 = s96*(-16);
   return nt_complex_t{0.0, s98};
 }
-static inline double tr3([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr3([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[2];
   const double s4 = NT_FMAD(s0, (-0.57735026918962651), s1);
@@ -340,7 +340,7 @@ static inline double tr3([[maybe_unused]] const double *f) {
   const double s82 = s80*(-120);
   return s82;
 }
-static inline double tr4([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr4([[maybe_unused]] const double *f) {
   const double s0 = f[6];
   const double s1 = f[2];
   const double s4 = NT_FMAD(s0, (0.57735026918962651), s1);
@@ -396,7 +396,7 @@ static inline double tr4([[maybe_unused]] const double *f) {
   const double s82 = s80*(-120);
   return s82;
 }
-static inline double tr5([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr5([[maybe_unused]] const double *f) {
   const double s1 = -2.6666666666666998;
   const double s3 = f[6];
   const double s4 = s3*s3;

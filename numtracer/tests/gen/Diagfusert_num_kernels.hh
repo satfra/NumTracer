@@ -26,7 +26,7 @@ static inline void fill(double *f, [[maybe_unused]] double l0, [[maybe_unused]] 
   f[3] = cos1;
   f[4] = l0;
 }
-static inline double tr0([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr0([[maybe_unused]] const double *f) {
   const double s0 = f[4];
   const double s1 = f[0];
   const double s3 = s0+s1;

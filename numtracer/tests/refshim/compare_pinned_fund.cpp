@@ -17,16 +17,6 @@
 #include "Pinned_flavour_num_kernel.hh"       // (gen/)
 #include "Pinned_phi_form_kernel.hh"          // FORM oracle (refshim/)
 #include "Pinned_quark_form_kernel.hh"        // FORM oracle (refshim/)
-// The kernels below carry a real-projection verdict. tests/gen/numtrace_verdict.hh holds only the
-// flow generated last, so set the verdicts their probes returned (2 = Pure, 1 = RePart) here,
-// before the kernel headers include the verdict header.
-#include "numtrace_verdict.hh"
-#undef NT_PINNED_PHI_DIAG_NUM_VERDICT
-#define NT_PINNED_PHI_DIAG_NUM_VERDICT 1
-#undef NT_PINNED_QUARK_NUM_VERDICT
-#define NT_PINNED_QUARK_NUM_VERDICT 2
-#undef NT_PINNED_QUARK_DIAG_NUM_VERDICT
-#define NT_PINNED_QUARK_DIAG_NUM_VERDICT 2
 #include "Pinned_phi_diag_num_kernel.hh"
 #include "Pinned_phi_num_kernel.hh"
 #include "Pinned_quark_diag_num_kernel.hh"

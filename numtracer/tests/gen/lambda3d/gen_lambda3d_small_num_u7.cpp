@@ -13,19 +13,30 @@
 #endif
 
 namespace numtracer {
-  template<int Mu,int Nu,int Lb,int Mask,int Inv> LorentzNet tproj(){ return leaf({.kind=LorentzFactor::ProjT,.a=Mu,.b=Nu,.vid=Lb,.atom=Inv}); }
-  template<int Mu,int Nu,int Lb,int Mask,int Inv> LorentzNet lproj(){ return leaf({.kind=LorentzFactor::ProjL,.a=Mu,.b=Nu,.vid=Lb,.atom=Inv}); }
-  template<int Mu,int Nu,int Lb,int Mask,int InvS> LorentzNet mproj(){ return leaf({.kind=LorentzFactor::ProjM,.a=Mu,.b=Nu,.vid=Lb,.atomS=InvS}); }
-  template<int Mu,int Nu,int Lb,int Mask,int Inv,int InvS> LorentzNet eproj(){ return leaf({.kind=LorentzFactor::ProjE,.a=Mu,.b=Nu,.vid=Lb,.atom=Inv,.atomS=InvS}); }
-  template<int Mu,int Nu> LorentzNet lmetric(){ return metric(LorentzIndex{Mu},LorentzIndex{Nu}); }
-  template<int Lbl,int Base,int Mask> LorentzNet lvec(){ return leaf({.kind=LorentzFactor::Vector,.a=Lbl,.b=-1,.vlc={{1.0,Base}}}); }
-  template<int A,int B,int C,int D> LorentzNet leps(){ return epsilon(LorentzIndex{A},LorentzIndex{B},LorentzIndex{C},LorentzIndex{D}); }
-  inline LorentzNet konst(double c){ return LorentzNet{LorentzTerm{Cx{c,0}, {}}}; }
+  template<int Mu,int Nu,int Lb,int Mask,int Inv> LorentzNet tproj() { return leaf({.kind=LorentzFactor::ProjT,.a=Mu,.b=Nu,.vid=Lb,.atom=Inv}); }
+  template<int Mu,int Nu,int Lb,int Mask,int Inv> LorentzNet lproj() { return leaf({.kind=LorentzFactor::ProjL,.a=Mu,.b=Nu,.vid=Lb,.atom=Inv}); }
+  template<int Mu,int Nu,int Lb,int Mask,int InvS> LorentzNet mproj() { return leaf({.kind=LorentzFactor::ProjM,.a=Mu,.b=Nu,.vid=Lb,.atomS=InvS}); }
+  template<int Mu,int Nu,int Lb,int Mask,int Inv,int InvS> LorentzNet eproj() { return leaf({.kind=LorentzFactor::ProjE,.a=Mu,.b=Nu,.vid=Lb,.atom=Inv,.atomS=InvS}); }
+  template<int Mu,int Nu> LorentzNet lmetric() { return metric(LorentzIndex{Mu},LorentzIndex{Nu}); }
+  template<int Lbl,int Base,int Mask> LorentzNet lvec() { return leaf({.kind=LorentzFactor::Vector,.a=Lbl,.b=-1,.vlc={{1.0,Base}}}); }
+  template<int A,int B,int C,int D> LorentzNet leps() { return epsilon(LorentzIndex{A},LorentzIndex{B},LorentzIndex{C},LorentzIndex{D}); }
+  inline LorentzNet konst(double c) { return LorentzNet{LorentzTerm{Cx{c,0}, {}}}; }
   template<class L> struct litco;
-  template<numtracer::Cx C> struct litco<numtracer::Lit<C>>{ static constexpr numtracer::Cx v=C; };
-  template<class L> LorentzNet sc(LorentzNet x){ return scale(litco<L>::v, std::move(x)); }
+  template<numtracer::Cx C> struct litco<numtracer::Lit<C>> { static constexpr numtracer::Cx v=C; };
+  template<class L> LorentzNet sc(LorentzNet x) { return scale(litco<L>::v, std::move(x)); }
 }
+
 using namespace numtracer;
-const LorentzNet& lc3(){ static const LorentzNet v = mul(tproj<37, 0, 8, 7, 26>(), tproj<37, 38, 8, 7, 26>(), tproj<42, 38, 8, 7, 26>(), tproj<41, 42, 8, 7, 26>(), tproj<41, 3, 8, 7, 26>(), tproj<39, 1, 8, 7, 26>(), tproj<40, 39, 8, 7, 26>(), tproj<40, 2, 8, 7, 26>()); return v; }
-const LorentzNet& lc1(){ static const LorentzNet v = mul(tproj<37, 0, 8, 7, 26>(), tproj<37, 38, 8, 7, 26>(), tproj<42, 38, 8, 7, 26>(), tproj<41, 42, 8, 7, 26>(), tproj<41, 3, 8, 7, 26>(), tproj<39, 1, 8, 7, 26>(), tproj<39, 40, 8, 7, 26>(), tproj<40, 2, 8, 7, 26>()); return v; }
-const LorentzNet& lc0(){ static const LorentzNet v = mul(tproj<40, 1, 0, 7, 24>(), tproj<40, 41, 0, 7, 24>(), tproj<41, 2, 0, 7, 24>(), tproj<42, 3, 4, 7, 25>(), tproj<42, 43, 4, 7, 25>(), tproj<43, 4, 4, 7, 25>()); return v; }
+
+const LorentzNet& lc4() {
+  static const LorentzNet v = mul(tproj<37, 1, 8, 7, 26>(), tproj<37, 38, 8, 7, 26>(), tproj<38, 39, 8, 7, 26>(), tproj<41, 39, 8, 7, 26>(), tproj<41, 2, 8, 7, 26>(), tproj<40, 0, 8, 7, 26>(), tproj<42, 40, 8, 7, 26>(), tproj<42, 3, 8, 7, 26>());
+  return v;
+}
+const LorentzNet& lc2() {
+  static const LorentzNet v = mul(tproj<37, 0, 8, 7, 26>(), tproj<37, 38, 8, 7, 26>(), tproj<42, 38, 8, 7, 26>(), tproj<41, 42, 8, 7, 26>(), tproj<41, 3, 8, 7, 26>(), tproj<39, 1, 8, 7, 26>(), tproj<40, 39, 8, 7, 26>(), tproj<40, 2, 8, 7, 26>());
+  return v;
+}
+const LorentzNet& lc0() {
+  static const LorentzNet v = mul(tproj<40, 0, 0, 7, 24>(), tproj<40, 41, 0, 7, 24>(), tproj<41, 1, 0, 7, 24>(), tproj<42, 2, 4, 7, 25>(), tproj<43, 42, 4, 7, 25>(), tproj<43, 3, 4, 7, 25>());
+  return v;
+}

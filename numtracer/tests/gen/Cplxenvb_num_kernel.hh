@@ -9,7 +9,8 @@ namespace numtracer_kernels
   class Cplxenvb_num_kernel
   {
     public:
-    static inline auto kernel(const double& l0, const double& l1, const double& cos1, const double& p0, const double& p, const double& muq, const auto& Zq)
+    template<typename T7>
+    static inline auto kernel(const double& l0, const double& l1, const double& cos1, const double& p0, const double& p, const double& muq, const T7& Zq)
     {
       using namespace numtracer;
       using namespace numtracer::compute;
@@ -21,7 +22,8 @@ namespace numtracer_kernels
       return ntRe(complex<double>(0.,1.) * _interp1 * numtracer_kernels::cplxenvb_num::tr0(fenv));
     }
 
-    static inline auto constant(const double& p, const auto& Zq)
+    template<typename T2>
+    static inline auto constant(const double& p, const T2& Zq)
     {
       return 0.;
     }

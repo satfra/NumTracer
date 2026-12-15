@@ -31,6 +31,14 @@ SetAttributes[ntLog, HoldAll];
 ntLog[args___] := If[TrueQ[$NumTracerVerbose],
     Print[args]];
 
+(* ntTimedLog[label, work]: the value of `work`, evaluated in either case; verbose, it also logs its
+   wall time. Safe around load-bearing work, unlike ntLog. *)
+SetAttributes[ntTimedLog, HoldRest];
+ntTimedLog[label_, work_] :=
+  If[TrueQ[$NumTracerVerbose],
+    Module[{t, r}, {t, r} = AbsoluteTiming[work]; Print["[prof]   ", label, ": ", t, " s"]; r],
+    work];
+
 (* WolframKernel resident set (MB) from /proc — the RSS the OOM killer sees, not MemoryInUse[]
    (allocated). Returns 0 where /proc is absent. *)
 ntWolframRssMB[] := Quiet @ Check[

@@ -1,28 +1,20 @@
 {
 	"name":"gen",
-	"class":"ZA3_147_num_kernel",
-	"namespace":"za3_147_num",
+	"class":"Pinned_flavour_blind_num_kernel",
+	"namespace":"pinned_flavour_blind_num",
 	"gen_dir":".",
-	"generator":"gen_qcd_za3_147_num.cpp",
+	"generator":"gen_pinned_flavour_blind_num.cpp",
 	"units":[
-		"gen_qcd_za3_147_num_u0.cpp",
-		"gen_qcd_za3_147_num_u1.cpp",
-		"gen_qcd_za3_147_num_u2.cpp",
-		"gen_qcd_za3_147_num_u3.cpp",
-		"gen_qcd_za3_147_num_u4.cpp",
-		"gen_qcd_za3_147_num_u5.cpp",
-		"gen_qcd_za3_147_num_u6.cpp",
-		"gen_qcd_za3_147_num_u7.cpp"
+		"gen_pinned_flavour_blind_num_u0.cpp",
+		"gen_pinned_flavour_blind_num_u1.cpp",
+		"gen_pinned_flavour_blind_num_u2.cpp"
 	],
 	"decorator":"static inline",
 	"main_opt":"-O1",
-	"maxw":0,
-	"maxw_b":0,
+	"maxw":4,
+	"maxw_b":4,
 	"device":false,
-	"complex":true,
-	"kernels":"ZA3_147_num_kernels.hh",
-	"probe":"probe_za3_147_num.cpp",
-	"verdict_macro":"NT_ZA3_147_NUM_VERDICT",
-	"verdict":"numtrace_verdict.hh",
+	"complex":false,
+	"kernels":"Pinned_flavour_blind_num_kernels.hh",
 	"generated":1
 }

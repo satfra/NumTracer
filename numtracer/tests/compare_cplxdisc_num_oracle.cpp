@@ -6,11 +6,11 @@
 // token degree — and hands its real part to the main TU, which compiles the RePart body the committed
 // verdict selects. Comparing the two is the whole test.
 //
-// The macro must be forced BEFORE the kernel header pulls in the generated numtrace_verdict.hh.
+// The macro must be forced BEFORE the kernel header pulls in the flow's generated verdict header.
 // Including that header first is what makes this legal rather than a redefinition: it is `#pragma
-// once`, so the kernel header's own `#include "numtrace_verdict.hh"` is then a no-op and the #undef
-// below is not overwritten.
-#include "numtrace_verdict.hh"
+// once`, so the kernel header's own include of it is then a no-op and the #undef below is not
+// overwritten.
+#include "numtrace_verdict_cplxdisc_num.hh"
 #undef NT_CPLXDISC_NUM_VERDICT
 #define NT_CPLXDISC_NUM_VERDICT 0
 

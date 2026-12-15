@@ -20,12 +20,10 @@
 // correct by construction whatever the coefficient looks like.
 //
 // This fixture PROBES VERDICT 0 (the imaginary part genuinely survives — that is what a complex
-// denominator does), which is why each TU forces the verdict it wants rather than reading the shared
-// header. tests/gen/numtrace_verdict.hh holds ONE macro, whichever flow regenerated last, so a test
-// that trusted it would silently compare a body against itself whenever this fixture did not run last
-// in DEFAULT_FLOWS — a permanent false green. Same `#pragma once` mechanism as the other TUs: include
-// the verdict header first so the kernel header's own include of it cannot undo the override.
-#include "numtrace_verdict.hh"
+// denominator does), which is why each TU forces the verdict it wants rather than taking the probe's.
+// Same `#pragma once` mechanism as the other TUs: include the verdict header first so the kernel
+// header's own include of it cannot undo the override.
+#include "numtrace_verdict_cplxrt_num.hh"
 #undef NT_CPLXRT_NUM_VERDICT
 #define NT_CPLXRT_NUM_VERDICT 1
 

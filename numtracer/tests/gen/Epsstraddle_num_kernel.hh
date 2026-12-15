@@ -15,7 +15,7 @@ namespace numtracer_kernels
       using namespace numtracer::compute;
       double fenv[(numtracer_kernels::epsstraddle_num::nenv) > 0 ? (numtracer_kernels::epsstraddle_num::nenv) : 1];
       numtracer_kernels::epsstraddle_num::fill(fenv, l1, cos1, cos2, p);
-      return fma(2., numtracer_kernels::epsstraddle_num::tr0(fenv), fma(-2., numtracer_kernels::epsstraddle_num::tr1(fenv), fma(3., numtracer_kernels::epsstraddle_num::tr2(fenv), fma(-3., numtracer_kernels::epsstraddle_num::tr3(fenv), 0.))));
+      return fma(3., numtracer_kernels::epsstraddle_num::tr0(fenv), fma(-3., numtracer_kernels::epsstraddle_num::tr1(fenv), fma(2., numtracer_kernels::epsstraddle_num::tr2(fenv), fma(-2., numtracer_kernels::epsstraddle_num::tr3(fenv), 0.))));
     }
 
     static inline auto constant(const double& p)

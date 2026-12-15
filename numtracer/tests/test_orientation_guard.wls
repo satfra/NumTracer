@@ -101,5 +101,20 @@ check["an option with no token is an empty chain", CheckAbort[oc[{ntDeltaDirac[e
 check["a din that reaches no token is refused",
   CheckAbort[Quiet[oc[{ntGamma[c1, e2, e3]}, e1]], "ABORTED"], "ABORTED"];
 
+(* --- G. A sum that is not a sum after expansion is no slot. A pure Lorentz factor can vanish identically at a
+   loop's kinematics (found in a five-gluon vertex model at the tadpole legs p1, p2, -p1-p2, l, -l); `List @@` of the
+   expansion then gave 0, and every test of the slot predicate passed on it vacuously (AllTrue[0, ...] is True), so
+   collection aborted with slotorient on a kernel without spinors. Likewise a sum that collapses to one monomial
+   must not be read as the list of its factors. ------------------------------------------------------------------ *)
+zeroSum = ntMetric[a1, a2] ntVec[q1, a3] (ntVec[q2, a4] + ntVec[q3, a4]) -
+          ntMetric[a1, a2] ntVec[q1, a3] ntVec[q2, a4] - ntMetric[a1, a2] ntVec[q1, a3] ntVec[q3, a4];
+monoSum = ntMetric[a1, a2] (ntVec[q1, a3] + ntVec[q2, a3]) - ntMetric[a1, a2] ntVec[q2, a3];
+check["a sum expanding to 0 is not a slot",
+  CheckAbort[NumTracer`Private`collectibleDiracSumQ[zeroSum], "ABORTED"], False];
+check["a sum expanding to 0 does not decompose",
+  CheckAbort[NumTracer`Private`diracSlotDecompose[zeroSum], "ABORTED"], $Failed];
+check["a sum expanding to one monomial is not a slot",
+  CheckAbort[NumTracer`Private`collectibleDiracSumQ[monoSum], "ABORTED"], False];
+
 If[fail, Print["orientation guard: FAILED"]; Exit[1]];
 Print["orientation guard: all checks passed"];

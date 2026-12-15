@@ -102,9 +102,11 @@ ntDeviceEnvPrefix[deviceTarget_, decor_String] :=
   If[ntDeviceTargetQ[deviceTarget, decor], "NT_GEN_DEVICE=1 ", ""];
 
 (* ---- offline generation: manifest + verdict plumbing --------------------------------------
-   The verdict macro for a flow's C++ namespace tag: za_qcd -> NT_ZA_QCD_VERDICT. *)
+   The verdict macro and the header the probe writes it to, both per flow namespace tag:
+   za_qcd -> NT_ZA_QCD_VERDICT in numtrace_verdict_za_qcd.hh. One file per flow, so flows sharing a
+   directory (tests/gen) never overwrite each other's verdict. *)
 ntVerdictMacro[ns_String] := "NT_" <> ToUpperCase[StringReplace[ns, Except[WordCharacter] -> "_"]] <> "_VERDICT";
-ntVerdictFile = "numtrace_verdict.hh";
+ntVerdictFile[ns_String] := "numtrace_verdict_" <> StringReplace[ns, Except[WordCharacter] -> "_"] <> ".hh";
 ntManifestFile = "numtrace.json";
 
 (* Resolve symlinks so two spellings of the same directory compare equal (else a symlinked home
@@ -167,9 +169,9 @@ ntWriteManifest[flowDir_String, spec_Association] := Module[
     manifest = Join[manifest, <|
       "probe"         -> FileNameTake[probeFile],
       "verdict_macro" -> ntVerdictMacro[ns],
-      "verdict"       -> ntVerdictFile|>]];
-  (* online emission: the switch is 1 and goes last, where earlier emissions put it, so a re-emitted
-     manifest stays byte-identical; offline, the build's mark step sets it in place *)
+      "verdict"       -> ntVerdictFile[ns]|>]];
+  (* online emission: the switch is 1, appended last (the key order of committed online manifests, so
+     re-emission leaves them byte-identical); offline, the build's mark step sets it in place *)
   If[TrueQ[spec["Generated"]],
     manifest = Append[manifest, "generated" -> 1]];
   ntWriteAtomic[file, Export[#, manifest, "JSON"]&]];

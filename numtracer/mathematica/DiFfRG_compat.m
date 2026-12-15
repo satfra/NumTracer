@@ -22,7 +22,9 @@
    DiFfRG Prints a line per emitted file plus a "Please run UpdateFlows[]" nudge, which is WRONG here:
    bare UpdateFlows drops the NumTracer CMake patch (use UpdateNTFlows). So capture the chatter, print
    one NumTracer line instead, and keep the raw lines behind $NumTracerVerbose.
-   Internal`InheritedBlock restores Print even if DiFfRG aborts. *)
+   Internal`InheritedBlock restores Print even if DiFfRG aborts. Print's own definitions are cleared
+   inside it: in a session without a front end DiFfRG defines Print[expr__], which is more specific
+   than Print[args___] and would otherwise keep printing. *)
 
 SetAttributes[ntCapturePrint, HoldFirst];
 
@@ -32,6 +34,7 @@ ntCapturePrint[expr_] :=
       Internal`InheritedBlock[
         {Print},
         Unprotect[Print];
+        DownValues[Print] = {};
         Print[args___] := AppendTo[lines, StringJoin[ToString /@ {args}]];
         expr
       ];
@@ -74,7 +77,7 @@ ntReportDiFfRG[name_String, flowDir_, lines_List] :=
 ntExportKernel[kernelFile_String, header_String] :=
   With[{implFile = FileNameJoin[{DirectoryName[kernelFile], "kernel_impl.hh"}]},
     If[FileExistsQ[implFile] && DownValues[DiFfRG`CodeTools`MakeKernel`SplitKernelHeader] =!= {},
-      With[{split = DiFfRG`CodeTools`MakeKernel`SplitKernelHeader[header]},
+      With[{split = ntTimedLog["SplitKernelHeader (DiFfRG)", DiFfRG`CodeTools`MakeKernel`SplitKernelHeader[header]]},
         ntExportCpp[kernelFile, split[[1]]];
         ntExportCpp[implFile, split[[2]]]],
       ntExportCpp[kernelFile, header]]];
@@ -148,7 +151,7 @@ ntFlowDir[Automatic] :=
    scaffold (MakeKernel's "KernelBody", in kernel_impl.hh), which would otherwise compile into a kernel
    that returns 0. *)
 ntUnfinishedKernel[what_String] :=
-  "#error NumTracer emission of " <> what <> " did not finish (aborted or killed); this kernel.hh is not a traced kernel. Re-run the emission.";
+  "#error NumTracer emission of " <> what <> " did not finish (aborted or killed); this is not a traced kernel. Re-run the emission.";
 
 (* The start of an emission: kernel.hh becomes the #error stub, then the manifests of an earlier emission
    in `manifestDirs` are removed, so that none can pass for this one. A kill between the two leaves the stub
@@ -507,8 +510,8 @@ MakeNTKernelDiFfRG[ntk_NTKernel, opts : OptionsPattern[]] :=
     kernelFile = FileNameJoin[{kernelDir, "kernel.hh"}];
     tracesFile = FileNameJoin[{kernelDir, "kernels.hh"}];
     ntBeginEmission[kernelFile, "flow \"" <> name <> "\"", {kernelDir}];
-(* (1) DiFfRG scaffold: lays down flows/<name>/ incl. the integrator TUs + a placeholder kernel.hh that
-   carries the #error of ntUnfinishedKernel. Its per-file Prints are captured and replaced by one
+(* (1) DiFfRG scaffold: lays down flows/<name>/ incl. the integrator TUs + a placeholder kernel whose body
+   (kernel_impl.hh) carries the #error of ntUnfinishedKernel. Its per-file Prints are captured and replaced by one
    NumTracer line (see ntReportDiFfRG).
 
    flowDir is BLOCKED across the call: MakeKernel has no output-directory option and writes to
@@ -583,7 +586,7 @@ MakeNTKernelDiFfRG[ntk_NTKernel, opts : OptionsPattern[]] :=
          True,
          False],
       ntExportCpp[kernelFile, ntUnfinishedKernel["flow \"" <> name <> "\""] <> "\n"];
-      Print["[NumTracer] ", name, ": generation ABORTED — ", kernelFile, " poisoned with #error so the build cannot silently use the zero placeholder."];
+      Print["[NumTracer] ", name, ": generation ABORTED — ", kernelFile, " poisoned with #error."];
       Abort[]];
     kernelFile
   ];
@@ -628,8 +631,8 @@ MakeNTKernelGroupDiFfRG[ntks : {__NTKernel}, opts : OptionsPattern[]] :=
 
     kernelFile = FileNameJoin[{groupDir, "kernel.hh"}];
     ntBeginEmission[kernelFile, "kernel group \"" <> name <> "\"", Map[FileNameJoin[{groupDir, #}]&, outputs]];
-    (* (1) the DiFfRG scaffold: the integrator class, map()/get() wrappers and a placeholder kernel.hh carrying the
-       #error of ntUnfinishedKernel *)
+    (* (1) the DiFfRG scaffold: the integrator class, map()/get() wrappers and a placeholder kernel whose body
+       (kernel_impl.hh) carries the #error of ntUnfinishedKernel *)
     Internal`InheritedBlock[{DiFfRG`CodeTools`Directory`flowDir},
       DiFfRG`CodeTools`Directory`flowDir = flowDir;
       ntReportDiFfRG[name, flowDir, Last @ ntCapturePrint[

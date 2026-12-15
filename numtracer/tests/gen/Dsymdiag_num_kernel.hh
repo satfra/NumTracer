@@ -9,7 +9,8 @@ namespace numtracer_kernels
   class Dsymdiag_num_kernel
   {
     public:
-    static inline auto kernel(const double& l0, const double& l1, const double& cos1, const double& p0, const double& p, const auto& ZA8, const auto& ZA4)
+    template<typename T6, typename T7>
+    static inline auto kernel(const double& l0, const double& l1, const double& cos1, const double& p0, const double& p, const T6& ZA8, const T7& ZA4)
     {
       using namespace numtracer;
       using namespace numtracer::compute;
@@ -20,7 +21,8 @@ namespace numtracer_kernels
       return 0.0833333333333333 * _interp1 * _interp2 * numtracer_kernels::dsymdiag_num::tr0(fenv);
     }
 
-    static inline auto constant(const double& p, const auto& ZA8, const auto& ZA4)
+    template<typename T2, typename T3>
+    static inline auto constant(const double& p, const T2& ZA8, const T3& ZA4)
     {
       return 0.;
     }

@@ -7,9 +7,8 @@
 // DOUBLE complex body (the correct-by-construction oracle of compare_cplxdisc_num.cpp) to float
 // accuracy.
 //
-// The verdict is forced to RePart for the same reason as in compare_cplxdisc_num.cpp: the shared
-// verdict header holds whichever flow was generated last.
-#include "numtrace_verdict.hh"
+// The verdict is forced to RePart for the same reason as in compare_cplxdisc_num.cpp.
+#include "numtrace_verdict_cplxdiscf_num.hh"
 #undef NT_CPLXDISCF_NUM_VERDICT
 #define NT_CPLXDISCF_NUM_VERDICT 1
 

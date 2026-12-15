@@ -133,7 +133,9 @@ ntProbeSource[integrand_, args_, fillArgs_, angleDefs_, angleDecls_, nsHome_, he
         "  std::mt19937_64 rng(12345); std::uniform_real_distribution<double> U(0.25,3.0),Uc(-0.9,0.9),Uph(0.1,6.2);\n",
         "  double mim=0,mdiff=0,mre=0,mrim=0,mrdiff=0,mrrep=0; long ok=0, nrep=0;\n",
         "  for(int n=0;n<" <> ToString[np] <> ";++n){ " <> randDecls <> "\n",
-        "    std::complex<double> f = probe_full(" <> callArgs <> "); double pj = probe_proj(" <> callArgs <> ");\n",
+        (* direct-initialised: an integrand of zero traces only is a nt_zero_t, which converts to double but cannot
+           copy-initialise a std::complex (that would take two user-defined conversions) *)
+        "    std::complex<double> f(probe_full(" <> callArgs <> ")); double pj = probe_proj(" <> callArgs <> ");\n",
         "    double rp = probe_repart(" <> callArgs <> ");\n",
         "    double im=std::imag(f), re=std::real(f), df=std::abs(f-pj);\n",
         (* COUNT the RePart points that disagree rather than taking the max. RePart and the complex
@@ -230,10 +232,10 @@ ntFoldDiagColourNets::fail = "Diagonal colour-dressing helper `1` failed (rc=`2`
    strings fold to equal polynomials, so only the distinct ones are compiled. *)
 ntFoldDiagColourNets[colnetStrs_, includeDir_] :=
   Module[{distinct = DeleteDuplicates[colnetStrs]},
-    foldDistinctDiagColourNets[distinct, includeDir][[
+    ntFoldDistinctDiagColourNets[distinct, includeDir][[
       Lookup[AssociationThread[distinct -> Range[Length[distinct]]], colnetStrs]]]];
 
-foldDistinctDiagColourNets[colnetStrs_, includeDir_] :=
+ntFoldDistinctDiagColourNets[colnetStrs_, includeDir_] :=
   Module[{cxx = resolveGenCxx[], src, cppFile, bin, rc, out, lines, num},
     num[s_] := ToExpression[StringReplace[s, {"e+" -> "*^", "e-" -> "*^-", "e" -> "*^"}]];
     src =

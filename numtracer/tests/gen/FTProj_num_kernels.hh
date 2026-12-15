@@ -28,7 +28,7 @@ static inline void fill(double *f, [[maybe_unused]] double p0, [[maybe_unused]] 
   f[4] = 1.0/((1.00000000000000000e+00)*(l1)*(l1) + (1.00000000000000000e+00)*(l0)*(l0));
   f[5] = l0;
 }
-static inline double tr0([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr0([[maybe_unused]] const double *f) {
   const double s1 = f[3];
   const double s2 = (-2)*s1;
   [[maybe_unused]] const double s3 = 1;
@@ -53,7 +53,7 @@ static inline double tr0([[maybe_unused]] const double *f) {
   const double s26 = NT_FMAD(s22, s23, s25);
   return s26;
 }
-static inline double tr1([[maybe_unused]] const double *f) {
+template <int = 0> static inline double tr1([[maybe_unused]] const double *f) {
   const double s1 = f[5];
   const double s2 = (-2)*s1;
   [[maybe_unused]] const double s3 = -1;

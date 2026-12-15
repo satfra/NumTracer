@@ -37,7 +37,7 @@
 #   gen_<ns>_num.cpp + _u*.cpp  --compile+link-->  numtrace_gen_<ns>
 #                                      --run-->   <Name>/kernels.hh
 #                                   --compile-->  numtrace_probe_<ns>      (complex flows only)
-#                                      --run-->   <Name>/numtrace_verdict.hh
+#                                      --run-->   <Name>/numtrace_verdict_<ns>.hh
 #
 # and the last step in the chain also flips the switch, so a flow is marked done exactly once and
 # only after everything it owes has succeeded. The verdict header carries the imaginary-part probe's

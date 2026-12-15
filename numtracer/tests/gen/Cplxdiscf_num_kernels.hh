@@ -31,7 +31,7 @@ static inline void fill(float *f, [[maybe_unused]] float l1, [[maybe_unused]] fl
   f[2] = p;
   f[3] = sqrt(1.f - powr<2>(cos1)) * cos2;
 }
-static inline nt_complex_t tr0([[maybe_unused]] const float *f) {
+template <int = 0> static inline nt_complex_t tr0([[maybe_unused]] const float *f) {
   const float s0 = f[2];
   const float s1 = f[1];
   const float s2 = f[0];
@@ -40,17 +40,17 @@ static inline nt_complex_t tr0([[maybe_unused]] const float *f) {
   const float s6 = s4*(24.f);
   return nt_complex_t{0.f, s6};
 }
-static inline nt_complex_t tr1([[maybe_unused]] const float *f) {
+template <int = 0> static inline nt_complex_t tr1([[maybe_unused]] const float *f) {
   return nt_complex_t{0.f, (6.f)};
 }
-static inline nt_complex_t tr2(const float *f) { return tr1(f); }
-static inline float tr3([[maybe_unused]] const float *f) {
+template <int = 0> static inline nt_complex_t tr2(const float *f) { return tr1(f); }
+template <int = 0> static inline float tr3([[maybe_unused]] const float *f) {
   const float s0 = f[2];
   const float s1 = s0*s0;
   const float s3 = s1*(-2.f);
   return s3;
 }
-static inline float tr4([[maybe_unused]] const float *f) {
+template <int = 0> static inline float tr4([[maybe_unused]] const float *f) {
   const float s0 = f[2];
   const float s1 = f[1];
   const float s2 = s0*s1;
@@ -59,9 +59,9 @@ static inline float tr4([[maybe_unused]] const float *f) {
   const float s6 = s4*(4.f);
   return s6;
 }
-static inline float tr5(const float *f) { return tr4(f); }
-static inline float tr6(const float *f) { return tr3(f); }
-static inline float tr7([[maybe_unused]] const float *f) {
+template <int = 0> static inline float tr5(const float *f) { return tr4(f); }
+template <int = 0> static inline float tr6(const float *f) { return tr3(f); }
+template <int = 0> static inline float tr7([[maybe_unused]] const float *f) {
   const float s0 = f[1];
   const float s1 = f[3];
   const float s4 = NT_FMAF(s1, (0.866025388f), s0);
