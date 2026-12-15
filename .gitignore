@@ -11,3 +11,6 @@ flows/
 example/
 TBCache/
 form.set
+
+# ...but not the committed test fixtures, which live in a gen/ of their own.
+!numtracer/tests/gen/
