@@ -57,5 +57,10 @@ dresses each colour/flavour component differently (a group-diagonal $\delta$) fo
 `sun_value_dressed` to a polynomial $\sum_a c_a Z_a$ over runtime per-component dressing leaves;
 `sun_value` is left untouched, so colour-blind flows are unchanged.
 
+A fundamental line may run against the row → column order of a generator, as in $T^a_{ij} T^b_{kj}$: the
+transposed matrix then stands in the trace. $\varepsilon_{i_1\dots i_N}$ (`SUN::eps`) and indices fixed to one
+component (`SUN::fixed`) are rewritten before the contraction: a pair of $\varepsilon$ into the determinant of
+$\delta$'s, a pair of indices fixed to the same component into a projector on it.
+
 `core/matrix.hpp` defines `Matrix<N, T>`, a plain dense N×N matrix (complex entries by default)
 that holds the generator tables; `Matrix<4, Poly>` is the spinor matrix of the Dirac sector.

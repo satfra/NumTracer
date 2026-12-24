@@ -22,6 +22,7 @@
 #include <algorithm>
 #include <climits>
 #include <cmath>
+#include <span>
 #include <utility>
 #include <vector>
 
@@ -40,53 +41,60 @@ namespace numtracer::inline network
   ///        The tally is a DENSE id-indexed count (env ids are small contiguous ints), O(Σ|vp| + V).
   ///        Ties MUST resolve to the id that first appears walking the terms in order: any other
   ///        tie-break (e.g. smallest id) changes pivots and thus the emitted kernel bytes.
-  inline std::pair<int, int> choose_pivot(const std::vector<LMono> &terms)
+  ///
+  ///        With @p order (the rank of each envId) the pivot is instead the first variable in that
+  ///        order that occurs in at least two terms; the most frequent one is taken if there is none.
+  inline std::pair<int, int> choose_pivot(std::span<const LMono> terms, const std::vector<int> *order = nullptr)
   {
-    std::vector<int> count; // indexed by envId
-    std::vector<int> order; // envIds in first-appearance order (the tie-break)
+    struct Tally {
+      int count = 0;
+      int lowest = INT_MAX; // exponent
+    };
+    std::vector<Tally> tally; // indexed by envId
+    std::vector<int> seen;    // envIds in first-appearance order (the tie-break)
     for (const LMono &m : terms)
       for (auto [id, e] : m.vp) {
-        if (id >= (int)count.size()) count.resize((std::size_t)id + 1, 0);
-        if (count[(std::size_t)id]++ == 0) order.push_back(id);
+        if (id >= (int)tally.size()) tally.resize((std::size_t)id + 1);
+        Tally &t = tally[(std::size_t)id];
+        if (t.count++ == 0) seen.push_back(id);
+        t.lowest = std::min(t.lowest, e);
       }
+    const auto count = [&](int id) { return tally[(std::size_t)id].count; };
     int pivot = -1, bestCount = -1;
-    for (int id : order)
-      if (count[(std::size_t)id] > bestCount) {
-        bestCount = count[(std::size_t)id];
+    for (int id : seen)
+      if (count(id) > bestCount) {
+        bestCount = count(id);
         pivot = id;
       }
-    int pivotExp = INT_MAX;
-    for (const LMono &m : terms)
-      for (auto [id, ex] : m.vp)
-        if (id == pivot) pivotExp = std::min(pivotExp, ex);
-    return {pivot, pivotExp};
+    if (order && bestCount > 1)
+      for (int id : seen)
+        if (count(id) > 1 && (*order)[(std::size_t)id] < (*order)[(std::size_t)pivot]) pivot = id;
+    return {pivot, pivot < 0 ? INT_MAX : tally[(std::size_t)pivot].lowest};
   }
 
-  /// @brief Partition @p terms into `with` (those containing `pivot`, with `pivot^pivotExp` divided
-  ///        out) and `without` (the rest). Returns `{with, without}`.
-  inline std::pair<std::vector<LMono>, std::vector<LMono>> partition_pivot(std::vector<LMono> terms, int pivot,
-                                                                           int pivotExp)
+  /// @brief Reorder @p terms: first those containing `pivot`, with `pivot^pivotExp` divided out, then the
+  ///        rest, both in their old order. Returns the number of the former. @p scratch is empty before
+  ///        and after; passing it in saves an allocation per recursion level.
+  inline std::size_t partition_pivot(std::span<LMono> terms, int pivot, int pivotExp, std::vector<LMono> &scratch)
   {
-    std::vector<LMono> with, without;
+    std::size_t with = 0;
     for (LMono &m : terms) {
-      // Divide `pivot^pivotExp` out IN PLACE, reusing the vp buffer (no allocation per recursion
-      // level). Entries stay sorted by envId, which the emitted kernel depends on.
-      bool has = false;
-      for (std::size_t i = 0; i < m.vp.size(); ++i)
-        if (m.vp[i].first == pivot) {
-          if (m.vp[i].second > pivotExp)
-            m.vp[i].second -= pivotExp;
-          else
-            m.vp.erase(m.vp.begin() + (std::ptrdiff_t)i);
-          has = true;
-          break;
-        }
-      if (has)
-        with.push_back(std::move(m));
+      const auto it = std::find_if(m.vp.begin(), m.vp.end(), [&](const auto &vp) { return vp.first == pivot; });
+      if (it == m.vp.end()) {
+        scratch.push_back(std::move(m));
+        continue;
+      }
+      // Entries stay sorted by envId, which the emitted kernel depends on.
+      if (it->second > pivotExp)
+        it->second -= pivotExp;
       else
-        without.push_back(std::move(m));
+        m.vp.erase(it);
+      if (&terms[with] != &m) terms[with] = std::move(m);
+      ++with;
     }
-    return {std::move(with), std::move(without)};
+    std::move(scratch.begin(), scratch.end(), terms.begin() + (std::ptrdiff_t)with);
+    scratch.clear();
+    return with;
   }
 
   /// @brief A lowered value in *normalised* form: `value == g * (s < 0 ? 1.0 : slot s)`.
@@ -146,7 +154,11 @@ namespace numtracer::inline network
   /// Common-factor extraction at the combine (`A*X + A*Y*Z -> A*(X+Y*Z)`) is a measured dead end here
   /// (≤0.4% ops): the two addends can only share a factor when `W == Wo`. See
   /// docs/NUMTRACER_DESIGN_NOTES.md.
-  inline NVal horner(rdetail::RBuilder &builder, std::vector<LMono> terms, bool normalise)
+  ///
+  /// @p order fixes the order in which variables are factored out, see @ref choose_pivot. @p terms is
+  /// reordered and used up; @p scratch is for @ref partition_pivot.
+  inline NVal horner(rdetail::RBuilder &builder, std::span<LMono> terms, bool normalise, const std::vector<int> *order,
+                     std::vector<LMono> &scratch)
   {
     using namespace rdetail;
     // ---- base case: all monomials are constant → their sum, with no instruction emitted ----------
@@ -165,11 +177,12 @@ namespace numtracer::inline network
       if (!normalise) return from_slot(rconst(builder, sum));
       return {sum, -1};
     }
-    const auto [pivot, pivotExp] = choose_pivot(terms);
-    auto [with, without] = partition_pivot(std::move(terms), pivot, pivotExp);
+    const auto [pivot, pivotExp] = choose_pivot(terms, order);
+    const std::size_t split = partition_pivot(terms, pivot, pivotExp, scratch);
+    const std::span<LMono> with = terms.first(split), without = terms.subspan(split);
     // ---- recurse on both parts, then combine: pivot^pivotExp * horner(with) + horner(without) -----
-    const NVal W = horner(builder, std::move(with), normalise);
-    const NVal Wo = without.empty() ? NVal{0.0, -1} : horner(builder, std::move(without), normalise);
+    const NVal W = horner(builder, with, normalise, order, scratch);
+    const NVal Wo = without.empty() ? NVal{0.0, -1} : horner(builder, without, normalise, order, scratch);
     const int pivotVar = rvar(builder, pivot);
     int pivotPow = pivotVar;
     for (int e = 1; e < pivotExp; ++e)
@@ -213,6 +226,14 @@ namespace numtracer::inline network
       return {g, radd(builder, P, addend)};
     }
     return {g, radd(builder, rmul(builder, rc, P), Wo.s)};
+  }
+
+  /// @brief @ref horner of a list of its own.
+  inline NVal horner(rdetail::RBuilder &builder, std::vector<LMono> terms, bool normalise,
+                     const std::vector<int> *order = nullptr)
+  {
+    std::vector<LMono> scratch;
+    return horner(builder, std::span<LMono>(terms), normalise, order, scratch);
   }
 
 } // namespace numtracer::inline network

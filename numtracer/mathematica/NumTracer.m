@@ -22,7 +22,7 @@ ClearAll["NumTracer`*"];
 
 (* ---- public entry points ---- *)
 
-NumTrace::usage = "NumTrace[net, \"Frame\"->frame, \"Args\"->{...}] analyses a DSL tensor network into an NTKernel[<|...|>]: a list of terms, each a scalar coefficient times one or more independent contraction components, plus the env-id layout and frame needed to emit code.";
+NumTrace::usage = "NumTrace[net, \"Frame\"->frame, \"Args\"->{...}] analyses a DSL tensor network into an NTKernel[<|...|>]: a list of terms, each a scalar coefficient times one or more independent contraction components, plus the env-id layout and frame needed to emit code. \"SymmetryReduction\" -> True (default False) keeps one of the diagrams that a rotation of the loop momentum maps onto each other; the integral is unchanged, the integrand is not. Scalar symbols outside \"Args\" are declared with \"SymmetryReduction\" -> {\"Constants\" -> {...}, \"AngleDefs\" -> {symbol -> expression}}.";
 
 MakeNTKernel::usage = "MakeNTKernel[ntk, genFile, kernelFile, tracesFile, \"Name\"->\"X\", \"Namespace\"->ns, \"Dressings\"->{...}] serialises an NTKernel to C++ via the numeric matrix-product backend: a build-time generator program at `genFile`, run to produce the committed straight-line traces header `tracesFile`, and the kernel header `kernelFile` that fills the fundamental symbols and calls them. \"ComputeType\" -> \"float\" emits a kernel that runs purely in single precision (the derivation stays in double).";
 
@@ -169,6 +169,8 @@ ntLoadPart[file_String] :=
 ntLoadPart["DSL.m"];
 
 ntLoadPart["Frames.m"];
+
+ntLoadPart["SymmetryReduction.m"];
 
 ntLoadPart["CodegenCommon.m"];
 

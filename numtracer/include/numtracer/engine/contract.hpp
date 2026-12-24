@@ -26,14 +26,15 @@
 /// TU or a header-only build (see core/export.hpp).
 #pragma once
 
-#include "numtracer/core/config.hpp"       // NT_THROW (exception-optional guard for -fno-exceptions builds)
-#include "numtracer/core/envvar.hpp"       // env_flag / env_int — the single truth test for NT_* switches
-#include "numtracer/core/export.hpp"       // NUMTRACER_FUNC / NUMTRACER_DEFINE_BODIES (compiled vs header-only)
-#include "numtracer/engine/space.hpp"      // Space (the spatial context)
-#include "numtracer/engine/spinor_mat.hpp" // Matrix<4, Poly> / gammaC / cmatC / slashC
-#include "numtracer/network/dirac.hpp"     // DiracChain / DFac
-#include "numtracer/network/network.hpp"   // LorentzNet / LorentzFactor
-#include "numtracer/poly/poly.hpp"         // Poly (the polynomial type)
+#include "numtracer/core/config.hpp"           // NT_THROW (exception-optional guard for -fno-exceptions builds)
+#include "numtracer/core/envvar.hpp"           // env_flag / env_int — the single truth test for NT_* switches
+#include "numtracer/core/export.hpp"           // NUMTRACER_FUNC / NUMTRACER_DEFINE_BODIES (compiled vs header-only)
+#include "numtracer/engine/lorentz_tensor.hpp" // LorentzTensor and the contraction of products of them
+#include "numtracer/engine/space.hpp"          // Space (the spatial context)
+#include "numtracer/engine/spinor_mat.hpp"     // Matrix<4, Poly> / gammaC / cmatC / slashC
+#include "numtracer/network/dirac.hpp"         // DiracChain / DFac
+#include "numtracer/network/network.hpp"       // LorentzNet / LorentzFactor
+#include "numtracer/poly/poly.hpp"             // Poly (the polynomial type)
 
 #include <algorithm>
 #include <array>
@@ -81,9 +82,18 @@ namespace numtracer::inline engine
     /// @param comp     component table `comp[vid]` = 4 Poly components of frame momentum `vid`
     /// @param atomDen  projector denominators `atomDen[atom] = k²` (for atom cancellation)
     /// @param units    unit-constraint groups (`Σ U² = 1`); empty when the frame has none
+    /// @param tensors  more factors, given by their components
     NUMTRACER_FUNC Poly contract(int nsym, const DiracChain &dirac, const LorentzNet &lor,
                                  const std::vector<std::array<Poly, 4>> &comp, const std::vector<Poly> &atomDen,
-                                 const std::vector<std::vector<int>> &units, const Space &space);
+                                 const std::vector<std::vector<int>> &units, const Space &space,
+                                 const std::vector<LorentzTensor> &tensors = {});
+
+    /// @brief The components of the sum of products @p net over the indices that it leaves open. The engine
+    ///        behind @ref Frame::tensor; see there.
+    NUMTRACER_FUNC LorentzTensor components(int nsym, const LorentzNet &net,
+                                            const std::vector<std::array<Poly, 4>> &comp,
+                                            const std::vector<Poly> &atomDen,
+                                            const std::vector<std::vector<int>> &units);
 
     /// @brief Projector-algebra fusion on one term's element list, applied BEFORE the projectors are
     ///        expanded into `δ − kk/k²`. Two projectors on the **same momentum** contracting over a
@@ -843,7 +853,7 @@ namespace numtracer::inline engine
       return unionIds.size();
     }
 
-    /// Contract a set of dense factors over their shared Lorentz ids into one scalar Poly, by GREEDY
+    /// Contract a set of dense factors over all their Lorentz ids except those in @p open, by GREEDY
     /// VARIABLE ELIMINATION: repeatedly pick the id whose incident factors have the smallest combined
     /// id-set (the MIN-WIDTH heuristic — the score is the size of the incident-id UNION, i.e. the rank
     /// of the intermediate the elimination would create, NOT the number of incident factors, which is
@@ -851,19 +861,17 @@ namespace numtracer::inline engine
     /// intermediate tensor treewidth-bounded — a single global 4^G sum (G = all ids) is exponential and
     /// blows up for the quark triangle (G≈14); elimination stays at 4^(few) per step.
     ///
-    /// Throws (via @ref assert_no_open_ids) if the factor list does not close — see there for why an
-    /// open index cannot simply be left free.
-    inline Poly contract_factors(int nsym, std::vector<Factor> facs, const std::vector<Poly> &atomDen,
-                                 const std::vector<std::vector<int>> &units)
+    /// The factors that remain carry only ids of @p open.
+    inline std::vector<Factor> eliminate_ids(int nsym, std::vector<Factor> facs, const std::vector<int> &open,
+                                             const std::vector<Poly> &atomDen,
+                                             const std::vector<std::vector<int>> &units)
     {
-      assert_no_open_ids(facs);
       // Algorithm (greedy min-width elimination), repeated until no shared ids remain:
       //   1. collect the distinct live Lorentz ids;
       //   2. score each id by the size of the combined id-set of its incident factors (the rank of
       //      the intermediate that eliminating it would create) and pick the smallest;
       //   3. partition factors into those touching that id (`group`) and the rest, merge+sum the group
       //      over that id via `eliminate`, push the result back, repeat;
-      //   4. once nothing is shared, the leftovers are scalars — multiply their single entries.
       for (;;) {
         int bestId = -1;
         {
@@ -878,7 +886,7 @@ namespace numtracer::inline engine
                   seen = true;
                   break;
                 }
-              if (!seen) ids.push_back(id);
+              if (!seen && std::find(open.begin(), open.end(), id) == open.end()) ids.push_back(id);
             }
           if (ids.empty()) break;
           // choose the id with the smallest incident-factor union (min width).
@@ -906,6 +914,18 @@ namespace numtracer::inline engine
         rest.push_back(eliminate(nsym, group, bestId, atomDen, units));
         facs = std::move(rest);
       }
+      return facs;
+    }
+
+    /// Contract a set of dense factors into one scalar Poly (@ref eliminate_ids).
+    ///
+    /// Throws (via @ref assert_no_open_ids) if the factor list does not close — see there for why an
+    /// open index cannot simply be left free.
+    inline Poly contract_factors(int nsym, std::vector<Factor> facs, const std::vector<Poly> &atomDen,
+                                 const std::vector<std::vector<int>> &units)
+    {
+      assert_no_open_ids(facs);
+      facs = eliminate_ids(nsym, std::move(facs), {}, atomDen, units);
       // remaining factors are scalars (no ids): multiply their single entries. Seeded from the first
       // factor, as in `eliminate` above. A zero factor absorbs, so stop there.
       Poly prod = PolyFactory::zero(nsym);
@@ -1215,12 +1235,25 @@ namespace numtracer::inline engine
       }
     };
 
+    /// The product of @p facs and @p tensors, contracted to a scalar.
+    inline Poly contract_tensors(int nsym, const std::vector<Factor> &facs, std::vector<LorentzTensor> tensors,
+                                 const std::vector<Poly> &atomDen, const std::vector<std::vector<int>> &units)
+    {
+      std::vector<Factor> all = facs;
+      for (const LorentzTensor &tensor : tensors)
+        all.push_back({tensor.ids, {}, &tensor.entries});
+      assert_no_open_ids(all);
+      for (const Factor &F : facs)
+        tensors.push_back({F.ids, F.data()});
+      return TensorContraction(nsym, atomDen, units)(std::move(tensors));
+    }
+
     /// @brief The contraction pipeline: trace the Dirac loops, contract each Lorentz term against
     ///        them (with per-step unit and atom reductions when @p units is non-empty), then
     ///        reduce_units, monomial-atom and multi-term-atom (polydiv) cancellation.
     inline Poly contract_net(int nsym, const DiracChain &dirac, const LorentzNet &lor,
                              const std::vector<std::array<Poly, 4>> &comp, const std::vector<Poly> &atomDen,
-                             const std::vector<std::vector<int>> &units)
+                             const std::vector<std::vector<int>> &units, const std::vector<LorentzTensor> &tensors)
     {
       NT_STAT_ADD(traces, 1);
       // a component may hold SEVERAL independent spinor loops (e.g. a quark loop + the projection-closed
@@ -1280,7 +1313,8 @@ namespace numtracer::inline engine
         Poly term;
         {
           NT_STAT_TIMER(t_contract);
-          term = contract_factors(nsym, std::move(facs), aden, units);
+          term = tensors.empty() ? contract_factors(nsym, std::move(facs), aden, units)
+                                 : contract_tensors(nsym, facs, tensors, aden, units);
         }
         // `scaled` instead of `* constant(co)`: bit-identical (see PolyFactory::scaled) without the
         // scratch + sort. Once per Lorentz term per trace, on the FULLY CONTRACTED term.
@@ -1309,13 +1343,76 @@ namespace numtracer::inline engine
 
     NUMTRACER_FUNC Poly contract(int nsym, const DiracChain &dirac, const LorentzNet &lor,
                                  const std::vector<std::array<Poly, 4>> &comp, const std::vector<Poly> &atomDen,
-                                 const std::vector<std::vector<int>> &units, const Space &space)
+                                 const std::vector<std::vector<int>> &units, const Space &space,
+                                 const std::vector<LorentzTensor> &tensors)
     {
       InputScan scan;
       scan.add(dirac);
       scan.add(lor);
       scan.verify(comp.size(), atomDen.size());
-      return contract_net(nsym, dirac, lor, comp, atomDen, units);
+      return contract_net(nsym, dirac, lor, comp, atomDen, units, tensors);
+    }
+
+    /// The labels that occur once in a product, ascending: the indices it leaves open.
+    inline std::vector<int> open_ids(const std::vector<Factor> &facs)
+    {
+      std::vector<int> ids;
+      for (const Factor &F : facs)
+        ids.insert(ids.end(), F.ids.begin(), F.ids.end());
+      std::sort(ids.begin(), ids.end());
+      std::vector<int> open;
+      for (std::size_t i = 0; i < ids.size(); ++i)
+        if ((i == 0 || ids[i - 1] != ids[i]) && (i + 1 == ids.size() || ids[i + 1] != ids[i])) open.push_back(ids[i]);
+      return open;
+    }
+
+    NUMTRACER_FUNC LorentzTensor components(int nsym, const LorentzNet &net,
+                                            const std::vector<std::array<Poly, 4>> &comp,
+                                            const std::vector<Poly> &atomDen,
+                                            const std::vector<std::vector<int>> &units)
+    {
+      InputScan scan;
+      scan.add(net);
+      scan.verify(comp.size(), atomDen.size());
+      LorentzTensor sum;
+      bool first = true;
+      for (const LorentzTerm &term : net) {
+        std::vector<LorentzFactor> elements = term.e;
+        Cx coefficient = term.coeff;
+        fuse_projectors(elements, coefficient);
+        if (coefficient.re == 0 && coefficient.im == 0) continue;
+        std::vector<Factor> facs;
+        for (const LorentzFactor &element : elements)
+          push_elem_factors(facs, nsym, element, comp, atomDen);
+        const std::vector<int> open = open_ids(facs);
+        if (first) {
+          sum.ids = open;
+          sum.entries.assign(std::size_t(1) << (2 * open.size()), PolyFactory::zero(nsym));
+          first = false;
+        } else if (open != sum.ids)
+          NT_THROW(std::invalid_argument, "numtracer: the terms of a tensor leave different Lorentz indices open");
+        facs = eliminate_ids(nsym, std::move(facs), open, atomDen, units);
+        for (std::size_t flat = 0; flat < sum.entries.size(); ++flat) {
+          const auto value = [&](int id) {
+            const auto place = std::lower_bound(open.begin(), open.end(), id) - open.begin();
+            return (flat >> (2 * (open.size() - 1 - static_cast<std::size_t>(place)))) & 3;
+          };
+          Poly product = PolyFactory::constant(nsym, coefficient);
+          for (const Factor &F : facs) {
+            std::size_t position = 0;
+            for (const int id : F.ids)
+              position = position * 4 + value(id);
+            const Poly &entry = F.data()[position];
+            product = entry.empty() ? PolyFactory::zero(nsym) : product * entry;
+            if (product.empty()) break;
+          }
+          if (!product.empty()) sum.entries[flat] = std::move(sum.entries[flat]) + std::move(product);
+        }
+      }
+      if (first) sum.entries = {PolyFactory::zero(nsym)};
+      for (Poly &entry : sum.entries)
+        entry = divThroughMonomialAtoms(reduce_units(std::move(entry), units), atomDen);
+      return sum;
     }
   } // namespace ndetail
 

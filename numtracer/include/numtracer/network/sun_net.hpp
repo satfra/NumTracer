@@ -35,6 +35,7 @@
 #include <complex>
 #include <map>
 #include <mutex>
+#include <numeric>
 #include <set>
 #include <stdexcept>
 #include <string> // the open-leg guard's diagnostic (assert_no_open_labels)
@@ -54,6 +55,8 @@ namespace numtracer::inline network
     DiagFund = 4,  ///< `diag_fund(i,j;dr)` (fundamental group-diagonal dressing)
     DiagAdj = 5,   ///< `diag_adj(a,b;dr)` (adjoint group-diagonal dressing)
     D = 6,         ///< `d^{abc}` (totally symmetric tensor)
+    EpsFund = 7,   ///< `ε_{i_1…i_N}` (fundamental Levi-Civita)
+    FixedFund = 8, ///< `δ_{i c}` with a number `c` (a fundamental index fixed to one component)
   };
 
   /// @brief One factor of an SU(N) network.
@@ -70,6 +73,8 @@ namespace numtracer::inline network
   ///                                    *per-component* dressing, i.e. `diag(D_0..D_{N-1})`
   ///   - `DiagAdj`   `diag_adj(a,b)`  : `a,b` adjoint — a δ^{ab} carrying a per-component adjoint
   ///                                    dressing, i.e. `diag(D_0..D_{N²−2})`
+  ///   - `EpsFund`   `ε_{i_1…i_N}`    : all `N` fundamental labels in `epsIndices`, with `ε_{12…N} = 1`
+  ///   - `FixedFund` `δ_{i c}`        : `a = i` fundamental, `b = c` a component `0..N−1`, not a label
   ///
   /// `DiagFund`/`DiagAdj` are the *group-diagonal dressing* insertions: instead of folding to a
   /// constant, a net carrying them folds (via @ref sun_value_dressed) to a polynomial `Σ_a c_a D_a` over
@@ -84,12 +89,16 @@ namespace numtracer::inline network
     std::vector<int> componentDressing; ///< `DiagFund`/`DiagAdj` only: dressing-id per component (`-1` = drop)
     int group = 0;                      ///< the @ref SUN that made it: factors of different groups never contract
 
+    std::vector<int> epsIndices = {}; ///< `EpsFund` only: its `N` labels
+
     /// Whether `c` is a label: only `f^{abc}`, `d^{abc}` and `T^a_{ij}` carry a third one; every other kind leaves it
     /// at -1.
     bool has_c() const { return kind == SUNFacKind::F || kind == SUNFacKind::D || kind == SUNFacKind::T; }
   };
 
   /// @brief A fully-contracted SU(N) network (every label appears exactly twice).
+  ///
+  /// Fundamental lines need no consistent direction: `T^a_{ij} T^b_{kj}` multiplies `T^a` by the transpose of `T^b`.
   using SUNNet = std::vector<SUNFac>;
 
   /// @brief One monomial of a dressed SU(N) value: a constant times a product of named dressing symbols.
@@ -169,6 +178,30 @@ namespace numtracer::inline network
     SUNFac delta(AdjIndex a, AdjIndex b) const { return make(SUNFacKind::DeltaAdj, own(a), own(b), -1); }
     /// The fundamental Kronecker `δ_{ij}`.
     SUNFac delta(FundIndex i, FundIndex j) const { return make(SUNFacKind::DeltaFund, own(i), own(j), -1); }
+
+    /// The fundamental Levi-Civita tensor `ε_{i_1…i_N}`, with `ε_{12…N} = 1`; it takes `N` labels.
+    SUNFac eps(const std::vector<FundIndex> &indices) const
+    {
+      if (indices.size() != static_cast<std::size_t>(g_))
+        NT_THROW(std::invalid_argument, ("SUN::eps: " + std::to_string(indices.size()) + " indices, but SU(" +
+                                         std::to_string(g_) + ") needs " + std::to_string(g_))
+                                            .c_str());
+      SUNFac r = make(SUNFacKind::EpsFund, -1, -1, -1);
+      for (const FundIndex i : indices)
+        r.epsIndices.push_back(own(i));
+      return r;
+    }
+
+    /// Fixes the index `i` of another factor to the component `component` (0-based): `T(a, i, j) * fixed(i, 0)` is
+    /// the first row of `T^a`.
+    SUNFac fixed(FundIndex i, int component) const
+    {
+      if (component < 0 || component >= g_)
+        NT_THROW(std::invalid_argument, ("SUN::fixed: there is no component " + std::to_string(component) +
+                                         " in the fundamental representation of SU(" + std::to_string(g_) + ")")
+                                            .c_str());
+      return make(SUNFacKind::FixedFund, own(i), component, -1);
+    }
 
     /// A fundamental `δ_{ij}` carrying a per-component dressing (component → dressing id, `-1` = drop).
     SUNFac diag(FundIndex i, FundIndex j, std::vector<int> componentDressing) const
@@ -299,6 +332,56 @@ namespace numtracer::inline network
       return t;
     }
 
+    /// @brief Transpose.
+    inline DynMat transpose(const DynMat &x)
+    {
+      DynMat r(x.n);
+      for (int i = 0; i < x.n; ++i)
+        for (int j = 0; j < x.n; ++j)
+          r(j, i) = x(i, j);
+      return r;
+    }
+
+    /// @brief The trace of `x` times each of the matrices @p factors, from their nonzero entries only.
+    ///
+    /// A generator has at most `N` of its `N²` entries, so the `f` and `d` tables of a large `N` take far less time
+    /// than with full products. The terms are added in the order of `dtrace(dmatmul(x, factor))`.
+    class SparseTraces
+    {
+    public:
+      explicit SparseTraces(const std::vector<DynMat> &factors)
+      {
+        for (const DynMat &m : factors) {
+          std::vector<Entry> &nonzero = entries_.emplace_back();
+          for (int i = 0; i < m.n; ++i)
+            for (int k = 0; k < m.n; ++k)
+              if (m(k, i) != std::complex<double>{0, 0}) nonzero.push_back({i, k, m(k, i)});
+        }
+      }
+      /// @brief `tr(x · factors[n])`.
+      std::complex<double> operator()(const DynMat &x, std::size_t n) const
+      {
+        std::complex<double> trace{0, 0}, diagonal{0, 0}; // `diagonal`: the element (i, i) of the product
+        int i = 0;
+        for (const Entry &e : entries_[n]) {
+          if (e.i != i) {
+            trace += diagonal;
+            diagonal = {0, 0};
+            i = e.i;
+          }
+          diagonal += x(e.i, e.k) * e.value;
+        }
+        return trace + diagonal;
+      }
+
+    private:
+      struct Entry {
+        int i, k; ///< `factor(k, i)`
+        std::complex<double> value;
+      };
+      std::vector<std::vector<Entry>> entries_;
+    };
+
     /// @brief Disjoint-set (union-find) over index labels, with path-halving on `find`.
     ///
     /// A δ (or a diagonal-dressing δ) identifies its two indices; `find` returns a label's class
@@ -323,12 +406,67 @@ namespace numtracer::inline network
       void unite(int x, int y) { par[find(x)] = find(y); }
     };
 
+    /// @brief The nonzero entries of one rank-3 adjoint tensor, grouped by the components that are already fixed.
+    ///
+    /// For each set of at most two fixed slots, the entries are grouped by the values in these slots. Within a
+    /// group they keep the order of the table, so a sum over a group adds its terms in the same order as a sum
+    /// over the whole table that skips the entries which do not match.
+    class StructIndex
+    {
+    public:
+      StructIndex() = default;
+      StructIndex(const std::vector<sun::sun_detail::FEntry> &table, int adim) : adim_(adim)
+      {
+        for (int fixed = 0; fixed < 7; ++fixed) {
+          Groups &g = groups_[fixed];
+          g.start.assign(static_cast<std::size_t>(adim) * adim + 1, 0);
+          for (const auto &e : table)
+            ++g.start[key(fixed, e.a, e.b, e.c) + 1];
+          for (std::size_t k = 1; k < g.start.size(); ++k)
+            g.start[k] += g.start[k - 1];
+          std::vector<std::size_t> next(g.start.begin(), g.start.end() - 1);
+          g.entries.resize(table.size());
+          for (const auto &e : table)
+            g.entries[next[key(fixed, e.a, e.b, e.c)]++] = e;
+        }
+      }
+
+      /// @brief The entries that agree with @p a, @p b, @p c in the slots set in the bit mask @p fixed (1: a, 2: b,
+      ///        4: c), as a pointer range. With all three fixed, the third slot is not compared.
+      std::pair<const sun::sun_detail::FEntry *, const sun::sun_detail::FEntry *> matching(int fixed, int a, int b,
+                                                                                         int c) const
+      {
+        if (fixed == 7) fixed = 3;
+        const Groups &g = groups_[fixed];
+        const std::size_t k = key(fixed, a, b, c);
+        return {g.entries.data() + g.start[k], g.entries.data() + g.start[k + 1]};
+      }
+
+    private:
+      struct Groups {
+        std::vector<std::size_t> start;                ///< group `k` is `entries[start[k]] … entries[start[k+1]-1]`
+        std::vector<sun::sun_detail::FEntry> entries;
+      };
+      std::size_t key(int fixed, int a, int b, int c) const
+      {
+        std::size_t k = 0;
+        if (fixed & 1) k = static_cast<std::size_t>(a);
+        if (fixed & 2) k = k * adim_ + static_cast<std::size_t>(b);
+        if (fixed & 4) k = k * adim_ + static_cast<std::size_t>(c);
+        return k;
+      }
+      int adim_ = 0;
+      std::array<Groups, 7> groups_;
+    };
+
     /// @brief The SU(N) data the contraction reads: the fundamental generators and the nonzero `f^{abc}`, `d^{abc}`.
     struct SUNDyn {
       int N = 0;                                 ///< Group rank.
       std::vector<DynMat> gens;                  ///< The `N²−1` fundamental generators `T^a`.
+      std::vector<DynMat> gensTransposed;        ///< Their transposes (@ref sun_data_for).
       std::vector<sun::sun_detail::FEntry> f_nz; ///< The nonzero structure constants `f^{abc}`.
       std::vector<sun::sun_detail::FEntry> d_nz; ///< The nonzero symmetric tensor entries `d^{abc}`.
+      StructIndex f_index, d_index;              ///< `f_nz`, `d_nz` grouped by fixed components (@ref sun_data_for).
     };
 
     /// Entries of `f^{abc}` / `d^{abc}` below this magnitude are floating-point round-off in the
@@ -341,6 +479,7 @@ namespace numtracer::inline network
     inline void fill_d_nz(SUNDyn &d)
     {
       const int adj = static_cast<int>(d.gens.size());
+      const SparseTraces trace(d.gens);
       for (int a = 0; a < adj; ++a)
         for (int b = 0; b < adj; ++b) {
           const DynMat ab = dmatmul(d.gens[a], d.gens[b]);
@@ -349,7 +488,7 @@ namespace numtracer::inline network
           for (std::size_t i = 0; i < acomm.data.size(); ++i)
             acomm.data[i] = ab.data[i] + ba.data[i];
           for (int c = 0; c < adj; ++c) {
-            const double val = 2.0 * dtrace(dmatmul(acomm, d.gens[c])).real();
+            const double val = 2.0 * trace(acomm, static_cast<std::size_t>(c)).real();
             if (std::fabs(val) > kStructConstTol) d.d_nz.push_back({a, b, c, val});
           }
         }
@@ -408,6 +547,7 @@ namespace numtracer::inline network
         d.gens[idx++] = m;
       }
       if (idx != adj) NT_THROW(std::logic_error, "sun_net: wrong generator count");
+      const SparseTraces trace(d.gens);
       for (int a = 0; a < adj; ++a)
         for (int b = 0; b < adj; ++b) {
           const DynMat ab = dmatmul(d.gens[a], d.gens[b]);
@@ -416,7 +556,7 @@ namespace numtracer::inline network
           for (std::size_t i = 0; i < comm.data.size(); ++i)
             comm.data[i] = ab.data[i] - ba.data[i];
           for (int c = 0; c < adj; ++c) {
-            const std::complex<double> tr = dtrace(dmatmul(comm, d.gens[c]));
+            const std::complex<double> tr = trace(comm, static_cast<std::size_t>(c));
             const double val = (std::complex<double>{0, -2} * tr).real();
             if (std::fabs(val) > kStructConstTol) d.f_nz.push_back({a, b, c, val});
           }
@@ -440,6 +580,10 @@ namespace numtracer::inline network
       if (it == cache.end()) {
         if (N < 1) NT_THROW(std::runtime_error, "sun_net: group rank N must be >= 1");
         SUNDyn d = (N == 2) ? seed_from_table<2>() : (N == 3) ? seed_from_table<3>() : build_oracle(N);
+        for (const DynMat &generator : d.gens)
+          d.gensTransposed.push_back(transpose(generator));
+        d.f_index = StructIndex(d.f_nz, N * N - 1);
+        d.d_index = StructIndex(d.d_nz, N * N - 1);
         it = cache.emplace(N, std::move(d)).first;
       }
       return it->second;
@@ -497,6 +641,13 @@ namespace numtracer::inline network
           use(f->a, false);
           use(f->b, false);
           break;
+        case SUNFacKind::EpsFund:
+          for (const int lbl : f->epsIndices)
+            use(lbl, false);
+          break;
+        case SUNFacKind::FixedFund:
+          use(f->a, false);
+          break;
         }
       }
       for (const auto &[lbl, sec] : sector)
@@ -516,58 +667,91 @@ namespace numtracer::inline network
         }
     }
 
-    /// @brief The generator chain split into its disjoint cycles, two aligned views of each.
+    /// @brief The generator chain split into its disjoint cycles, aligned views of each.
     ///
-    /// Each generator `T^a_{ij}` is a directed edge rowClass(i) → colClass(j); a closed contraction
-    /// makes these edges disjoint cycles, one `tr(T^{a_1}…T^{a_m})` per cycle. `adj[k][n]` and
-    /// `fund[k][n]` describe the same generator (n-th on cycle k):
-    ///   - `adj`  : its ADJOINT class. All the undressed trace needs; a dense matrix product sums the
-    ///              fundamental indices implicitly. Used by @ref contract_group.
-    ///   - `fund` : its COLUMN class, i.e. the FUNDAMENTAL index sitting immediately AFTER it, so the
-    ///              last entry is the one closing the trace. A `diagFund` weights one such index per
-    ///              component, so the dressed contraction has to know which class sits where. Used by
-    ///              @ref contract_group_dressed.
+    /// Each generator `T^a_{ij}` is an edge between rowClass(i) and colClass(j); a closed contraction
+    /// makes these edges disjoint cycles, one `tr(T^{a_1}…T^{a_m})` per cycle. `adj[k][n]`, `fund[k][n]` and
+    /// `transposed[k][n]` describe the same generator (n-th on cycle k):
+    ///   - `adj`        : its ADJOINT class. All the undressed trace needs; a dense matrix product sums the
+    ///                    fundamental indices implicitly. Used by @ref contract_group.
+    ///   - `fund`       : the FUNDAMENTAL class sitting immediately AFTER it, so the last entry is the one
+    ///                    closing the trace. A `diagFund` weights one such index per component, so the
+    ///                    dressed contraction has to know which class sits where. Used by
+    ///                    @ref contract_group_dressed.
+    ///   - `transposed` : whether the cycle enters it at its column and leaves at its row, so that its
+    ///                    transpose stands in the trace.
     struct Cycles {
       std::vector<std::vector<int>> adj, fund;
+      std::vector<std::vector<char>> transposed;
     };
 
-    /// @brief Walk the generator chain into its disjoint @ref Cycles (one walk, so both views align).
+    /// @brief Walk the generator chain into its disjoint @ref Cycles (one walk, so all views align).
+    ///
+    /// A cycle starts along its first generator. Where it can go on along the arrow it does, so a consistently
+    /// oriented net has no transposed generator.
     inline Cycles extract_cycles(const std::vector<std::array<int, 3>> &gens)
     {
-      std::map<int, std::size_t> rowToGen; // rowClass(i) -> generator index
-      for (std::size_t gi = 0; gi < gens.size(); ++gi)
-        rowToGen[gens[gi][1]] = gi;
+      std::map<int, std::vector<std::size_t>> byRow, byCol; // fundamental class -> generators with it there
+      for (std::size_t gi = 0; gi < gens.size(); ++gi) {
+        byRow[gens[gi][1]].push_back(gi);
+        byCol[gens[gi][2]].push_back(gi);
+      }
       std::vector<char> seen(gens.size(), 0);
+      const auto unseen = [&](const std::map<int, std::vector<std::size_t>> &by, int cls) {
+        if (const auto it = by.find(cls); it != by.end())
+          for (const std::size_t gi : it->second)
+            if (!seen[gi]) return gi;
+        return gens.size();
+      };
       Cycles cycles;
       for (std::size_t start = 0; start < gens.size(); ++start) {
         if (seen[start]) continue;
         std::vector<int> adj, fund;
-        std::size_t curGen = start;
-        do {
-          seen[curGen] = 1;
-          adj.push_back(gens[curGen][0]);
-          fund.push_back(gens[curGen][2]);
-          auto it = rowToGen.find(gens[curGen][2]); // next generator: its row == this col
-          if (it == rowToGen.end())
+        std::vector<char> transposed;
+        std::size_t cur = start;
+        bool backwards = false;
+        while (true) {
+          seen[cur] = 1;
+          const int end = gens[cur][backwards ? 1 : 2]; // the class it leaves at
+          adj.push_back(gens[cur][0]);
+          fund.push_back(end);
+          transposed.push_back(backwards);
+          backwards = false;
+          cur = unseen(byRow, end);
+          if (cur == gens.size()) {
+            backwards = true;
+            cur = unseen(byCol, end);
+          }
+          if (cur != gens.size()) continue;
+          if (end != gens[start][1])
             NT_THROW(std::runtime_error, "sun_net: open fundamental chain (only closed traces supported)");
-          curGen = it->second;
-        } while (curGen != start);
+          break;
+        }
         cycles.adj.push_back(std::move(adj));
         cycles.fund.push_back(std::move(fund));
+        cycles.transposed.push_back(std::move(transposed));
       }
       return cycles;
     }
 
+    /// @brief The matrix of the @p n-th generator on cycle @p k for an adjoint assignment @p classVal (class →
+    ///        component `0..Adim-1`).
+    inline const DynMat &cycle_matrix(const SUNDyn &dat, const Cycles &cycles, std::size_t k, std::size_t n,
+                                      const std::vector<int> &classVal)
+    {
+      const int component = classVal.at(cycles.adj[k][n]);
+      return (cycles.transposed[k][n] ? dat.gensTransposed : dat.gens)[component];
+    }
+
     /// @brief The product of generator traces `∏_cycles tr(T^{a_1}…T^{a_m})` for a fully-pinned adjoint
     ///        assignment @p classVal (class → component `0..Adim-1`). Shared by both contractions.
-    inline Cx loop_prod(const SUNDyn &dat, const std::vector<std::vector<int>> &cycles,
-                        const std::map<int, int> &classVal)
+    inline Cx loop_prod(const SUNDyn &dat, const Cycles &cycles, const std::vector<int> &classVal)
     {
       Cx prod{1.0, 0.0};
-      for (const auto &cycle : cycles) {
-        DynMat m = dat.gens[classVal.at(cycle[0])];
-        for (std::size_t k = 1; k < cycle.size(); ++k)
-          m = dmatmul(m, dat.gens[classVal.at(cycle[k])]);
+      for (std::size_t c = 0; c < cycles.adj.size(); ++c) {
+        DynMat m = cycle_matrix(dat, cycles, c, 0, classVal);
+        for (std::size_t k = 1; k < cycles.adj[c].size(); ++k)
+          m = dmatmul(m, cycle_matrix(dat, cycles, c, k, classVal));
         const std::complex<double> tr = dtrace(m);
         prod = prod * Cx{tr.real(), tr.imag()};
       }
@@ -587,6 +771,7 @@ namespace numtracer::inline network
     /// closed-loop factors.
     struct GroupClasses {
       bool empty = false;                                     ///< No factor at all (the net is the identity).
+      int nLabels = 0;                                        ///< every class is a label in `0..nLabels-1`
       std::set<int> adjClasses, structClasses, genAdjClasses; ///< adjoint: all / on an `f` or `d` / on a generator
       std::set<int> fundClasses, genFundClasses;              ///< fundamental: all / on a generator
       std::vector<StructTriple> structTriples;                ///< the `f`/`d` factors, in net order
@@ -614,6 +799,7 @@ namespace numtracer::inline network
         g.empty = true;
         return g;
       } // avoids UnionFind(-1)
+      g.nLabels = maxlbl + 1;
       UnionFind uf(maxlbl);
       auto find = [&](int x) { return uf.find(x); };
       for (const SUNFac *f : net)
@@ -680,53 +866,54 @@ namespace numtracer::inline network
     }
 
     /// @brief Sum over all consistent adjoint assignments: backtrack over the nonzero `f^{abc}` / `d^{abc}`
-    ///        tables to pin the classes on an `f` or `d`, then dense-sum the generator-only classes.
+    ///        entries to pin the classes on an `f` or `d`, then dense-sum the generator-only classes.
     ///
     /// For every complete assignment, `leaf(fProd, classVal)` is called with the product of the pinned
-    /// `f`/`d` values and the map adjoint class → component `0..Adim-1`. The call order is fixed (table
+    /// `f`/`d` values and the component `0..Adim-1` of each adjoint class. The call order is fixed (table
     /// order, then ascending component), so a leaf that accumulates sums in a reproducible order.
     template <class Leaf>
-    void for_each_assignment(const SUNDyn &dat, const std::vector<StructTriple> &structTriples,
-                             const std::vector<int> &genOnly, int Adim, Leaf &&leaf)
+    void for_each_assignment(const SUNDyn &dat, const GroupClasses &g, int Adim, Leaf &&leaf)
     {
-      std::map<int, int> classVal; // adjoint class -> its pinned/summed component value
-      const std::map<int, int> &pinned = classVal;
+      const std::vector<StructTriple> &triples = g.structTriples;
+      // Which classes of a factor earlier factors have pinned does not depend on their values: one slot mask each.
+      std::vector<int> fixed;
+      std::vector<char> pinned(static_cast<std::size_t>(g.nLabels), 0);
+      for (const StructTriple &t : triples) {
+        int mask = 0;
+        for (int k = 0; k < 3; ++k)
+          if (pinned[t.cls[k]]) mask |= 1 << k;
+        fixed.push_back(mask);
+        for (int cls : t.cls)
+          pinned[cls] = 1;
+      }
+
+      std::vector<int> classVal(static_cast<std::size_t>(g.nLabels), 0);
       auto sumGen = [&](auto &&self, std::size_t gi, Cx fProd) -> void {
-        if (gi == genOnly.size()) {
-          leaf(fProd, pinned);
+        if (gi == g.genOnly.size()) {
+          leaf(fProd, std::as_const(classVal));
           return;
         }
-        const int cls = genOnly[gi];
         for (int v = 0; v < Adim; ++v) {
-          classVal[cls] = v;
+          classVal[g.genOnly[gi]] = v;
           self(self, gi + 1, fProd);
         }
-        classVal.erase(cls);
       };
-      // Each triple's three classes must agree with whatever earlier triples already pinned them
-      // (`consistent`), and with each other when one factor carries a class twice (`d^{aab}`, or `f^{abc} δ^{ab}`
-      // after the union-find); newly-pinned classes (`newA/newB/newC`) are un-pinned on return.
       auto sumF = [&](auto &&self, std::size_t fi, Cx fProd) -> void {
-        if (fi == structTriples.size()) {
+        if (fi == triples.size()) {
           sumGen(sumGen, 0, fProd);
           return;
         }
-        const auto [ca, cb, cc] = structTriples[fi].cls;
-        for (const auto &e : structTriples[fi].symmetric ? dat.d_nz : dat.f_nz) {
-          auto consistent = [&](int cl, int v) {
-            auto it = classVal.find(cl);
-            return it == classVal.end() || it->second == v;
-          };
-          if (!consistent(ca, e.a) || !consistent(cb, e.b) || !consistent(cc, e.c)) continue;
-          if ((ca == cb && e.a != e.b) || (ca == cc && e.a != e.c) || (cb == cc && e.b != e.c)) continue;
-          const bool newA = !classVal.count(ca), newB = !classVal.count(cb), newC = !classVal.count(cc);
-          classVal[ca] = e.a;
-          classVal[cb] = e.b;
-          classVal[cc] = e.c;
-          self(self, fi + 1, fProd * Cx{e.v, 0.0});
-          if (newA) classVal.erase(ca);
-          if (newB) classVal.erase(cb);
-          if (newC) classVal.erase(cc);
+        const auto [ca, cb, cc] = triples[fi].cls;
+        const int va = classVal[ca], vb = classVal[cb], vc = classVal[cc];
+        const auto [begin, end] = (triples[fi].symmetric ? dat.d_index : dat.f_index).matching(fixed[fi], va, vb, vc);
+        for (const auto *e = begin; e != end; ++e) {
+          if (fixed[fi] == 7 && e->c != vc) continue;
+          // one factor can carry a class twice (`d^{aab}`, or `f^{abc} δ^{ab}` after the union-find)
+          if ((ca == cb && e->a != e->b) || (ca == cc && e->a != e->c) || (cb == cc && e->b != e->c)) continue;
+          classVal[ca] = e->a;
+          classVal[cb] = e->b;
+          classVal[cc] = e->c;
+          self(self, fi + 1, fProd * Cx{e->v, 0.0});
         }
       };
       sumF(sumF, 0, Cx{1.0, 0.0});
@@ -757,7 +944,7 @@ namespace numtracer::inline network
       //   1. union-find: each δ identifies its two indices, so every label collapses to an index CLASS.
       //   2. classify classes by sector (adjoint / fundamental) and by what touches them (δ only, an `f`/`d`,
       //      a generator). A class touched only by δ is a CLOSED LOOP: δ^{aa}=N²−1 adjoint / δ^{ii}=N fund.
-      //   3. the generators' fundamental indices form closed directed cycles → one tr(T^{a_1}…T^{a_m}) each.
+      //   3. the generators' fundamental indices form closed cycles → one tr(T^{a_1}…T^{a_m}) each.
       //   4. sum the value over all consistent adjoint assignments (@ref for_each_assignment), folding in
       //      the product of generator traces for each. × the closed-loop scalar, then snap residual zeros.
       // Step 1 (union-find) destroys the evidence an open leg leaves, so the closure check comes first.
@@ -777,9 +964,9 @@ namespace numtracer::inline network
       for (int c : g.fundClasses)
         if (!g.genFundClasses.count(c)) factorScalar *= static_cast<double>(N);
 
-      const std::vector<std::vector<int>> cycles = extract_cycles(g.gens).adj;
+      const Cycles cycles = extract_cycles(g.gens);
       Cx total{0.0, 0.0};
-      for_each_assignment(dat, g.structTriples, g.genOnly, Adim, [&](Cx fProd, const std::map<int, int> &classVal) {
+      for_each_assignment(dat, g, Adim, [&](Cx fProd, const std::vector<int> &classVal) {
         total = total + fProd * loop_prod(dat, cycles, classVal);
       });
 
@@ -787,6 +974,11 @@ namespace numtracer::inline network
       snap_zero(r);
       return r;
     }
+
+    /// The entries of @ref SUNFac::componentDressing that are not dressing ids.
+    inline constexpr int kDropped = -1; ///< the component does not contribute
+    inline constexpr int kUndressed =
+        -2; ///< it contributes with the factor 1 (only made by @ref without_eps_and_fixed)
 
     // ---- SUNPoly helpers (dressed contraction) --------------------------------------------------
     /// @brief Add `c · Π D_{dress}` into `p`, merging into an existing term with the same dress key.
@@ -831,21 +1023,21 @@ namespace numtracer::inline network
     /// flows this exists for. Positions whose classes were united by the union-find share one value, so
     /// the enumeration runs over DISTINCT classes, not positions. Cycles with no dressed class take the
     /// dense path and reproduce @ref loop_prod exactly.
-    inline SUNPoly loop_poly_dressed(const SUNDyn &dat, int N, const Cycles &cycles, const std::map<int, int> &classVal,
+    inline SUNPoly loop_poly_dressed(const SUNDyn &dat, int N, const Cycles &cycles, const std::vector<int> &classVal,
                                      const std::map<int, std::vector<const std::vector<int> *>> &fundDiag)
     {
       SUNPoly prod{SUNTerm{Cx{1.0, 0.0}, {}}};
       for (std::size_t ci = 0; ci < cycles.adj.size(); ++ci) {
-        const std::vector<int> &cyc = cycles.adj[ci], &fnd = cycles.fund[ci];
-        const std::size_t m = cyc.size();
+        const std::vector<int> &fnd = cycles.fund[ci];
+        const std::size_t m = fnd.size();
         std::vector<std::size_t> pinned; // positions carrying a fundamental dressing
         for (std::size_t k = 0; k < m; ++k)
           if (fundDiag.count(fnd[k])) pinned.push_back(k);
 
         if (pinned.empty()) { // undressed cycle: dense trace, identical to loop_prod
-          DynMat mm = dat.gens[classVal.at(cyc[0])];
+          DynMat mm = cycle_matrix(dat, cycles, ci, 0, classVal);
           for (std::size_t k = 1; k < m; ++k)
-            mm = dmatmul(mm, dat.gens[classVal.at(cyc[k])]);
+            mm = dmatmul(mm, cycle_matrix(dat, cycles, ci, k, classVal));
           const std::complex<double> tr = dtrace(mm);
           prod = poly_mul(prod, SUNPoly{SUNTerm{Cx{tr.real(), tr.imag()}, {}}});
           continue;
@@ -863,7 +1055,7 @@ namespace numtracer::inline network
             mm(i, i) = {1.0, 0.0};
           for (std::size_t s = 0; s < m; ++s) {
             const std::size_t idx = (from + s) % m;
-            mm = dmatmul(mm, dat.gens[classVal.at(cyc[idx])]);
+            mm = dmatmul(mm, cycle_matrix(dat, cycles, ci, idx, classVal));
             if (idx == to) break;
           }
           runs.push_back(std::move(mm));
@@ -897,11 +1089,11 @@ namespace numtracer::inline network
           for (std::size_t d = 0; d < nd && !drop; ++d)
             for (const std::vector<int> *mp : fundDiag.at(dclasses[d])) {
               const int dr = (*mp)[val[d]];
-              if (dr < 0) {
+              if (dr == kDropped) {
                 drop = true;
                 break;
               } // a dropped component kills this assignment
-              key.push_back(dr);
+              if (dr != kUndressed) key.push_back(dr);
             }
           if (drop) continue;
           Cx c{1.0, 0.0};
@@ -960,11 +1152,11 @@ namespace numtracer::inline network
           bool drop = false;
           for (const std::vector<int> *m : factors) {
             const int dr = (*m)[v];
-            if (dr < 0) {
+            if (dr == kDropped) {
               drop = true;
               break;
             }
-            key.push_back(dr);
+            if (dr != kUndressed) key.push_back(dr);
           }
           if (drop) continue;
           poly_add_term(fac, Cx{1.0, 0.0}, std::move(key));
@@ -998,14 +1190,14 @@ namespace numtracer::inline network
 
       // ---- assignment sum, tagging diag-dressed values ----
       SUNPoly total; // 0
-      for_each_assignment(dat, g.structTriples, g.genOnly, Adim, [&](Cx fProd, const std::map<int, int> &classVal) {
+      for_each_assignment(dat, g, Adim, [&](Cx fProd, const std::vector<int> &classVal) {
         std::vector<int> key;
         for (const auto &kv : asgDiag) {
           const int val = classVal.at(kv.first);
           for (const std::vector<int> *m : kv.second) {
             const int dr = (*m)[val];
-            if (dr < 0) return; // this assignment lands on a dropped component ⇒ contributes 0
-            key.push_back(dr);
+            if (dr == kDropped) return; // this assignment lands on a dropped component ⇒ contributes 0
+            if (dr != kUndressed) key.push_back(dr);
           }
         }
         // The generator traces are a POLYNOMIAL now, not a scalar: a diagFund on a cycle tags each
@@ -1029,6 +1221,109 @@ namespace numtracer::inline network
           std::remove_if(r.begin(), r.end(), [](const SUNTerm &t) { return t.coeff.re == 0.0 && t.coeff.im == 0.0; }),
           r.end());
       return r;
+    }
+
+    /// @brief A net times a sign.
+    struct SignedNet {
+      double sign;
+      SUNNet net;
+    };
+
+    /// @brief Whether @p net has an `EpsFund` or `FixedFund` factor.
+    inline bool has_eps_or_fixed(const std::vector<const SUNFac *> &net)
+    {
+      return std::any_of(net.begin(), net.end(), [](const SUNFac *f) {
+        return f->kind == SUNFacKind::EpsFund || f->kind == SUNFacKind::FixedFund;
+      });
+    }
+
+    /// The most nets @ref without_eps_and_fixed makes; each `ε` pair multiplies their number by `N!`.
+    inline constexpr double kMaxEpsNets = 1e5;
+
+    /// @brief The single-group @p net as a sum of nets with deltas and projectors instead of `ε` and fixed indices.
+    ///
+    /// Two `ε` are the determinant `Σ_π sign(π) ∏_k δ(i_k, j_π(k))`, i.e. `N!` nets; an odd one out is paired with
+    /// `ε_{12…N} = 1`. Two indices fixed to the same component are the projector `δ_{ic} δ_{jc} = (P_c)_{ij}`; it does
+    /// not matter which ones are paired. Without `ε`, a net where a component is fixed an odd number of times is 0:
+    /// flipping the sign of this component leaves `f`, `d` and every `δ` as they are and maps each generator to ±
+    /// itself, so it changes only the sign of the net.
+    inline std::vector<SignedNet> without_eps_and_fixed(int N, const std::vector<const SUNFac *> &net)
+    {
+      SUNNet rest;
+      std::vector<std::vector<int>> eps, fixed(static_cast<std::size_t>(N)); // labels; `fixed` per component
+      int fresh = 0;
+      for (const SUNFac *f : net) {
+        fresh = std::max({fresh, f->a + 1, f->b + 1, f->c + 1});
+        for (const int lbl : f->epsIndices)
+          fresh = std::max(fresh, lbl + 1);
+        if (f->kind == SUNFacKind::EpsFund)
+          eps.push_back(f->epsIndices);
+        else if (f->kind == SUNFacKind::FixedFund)
+          fixed.at(static_cast<std::size_t>(f->b)).push_back(f->a);
+        else
+          rest.push_back(*f);
+      }
+      if (eps.size() % 2 == 1) {
+        std::vector<int> &unit = eps.emplace_back();
+        for (int c = 0; c < N; ++c) {
+          unit.push_back(fresh);
+          fixed[static_cast<std::size_t>(c)].push_back(fresh++);
+        }
+      }
+      for (std::size_t c = 0; c < fixed.size(); ++c) {
+        if (fixed[c].size() % 2 == 1) return {};
+        std::vector<int> projector(static_cast<std::size_t>(N), kDropped);
+        projector[c] = kUndressed;
+        for (std::size_t k = 0; k < fixed[c].size(); k += 2)
+          rest.push_back({SUNFacKind::DiagFund, N, fixed[c][k], fixed[c][k + 1], -1, projector});
+      }
+
+      double nets = 1.0;
+      for (std::size_t e = 0; e < eps.size(); e += 2)
+        for (int n = 2; n <= N; ++n)
+          nets *= n;
+      if (nets > kMaxEpsNets)
+        NT_THROW(std::runtime_error, ("sun_net: " + std::to_string(eps.size()) + " epsilon tensors of SU(" +
+                                      std::to_string(N) + ") expand into too many products of deltas")
+                                         .c_str());
+
+      std::vector<SignedNet> sum{{1.0, std::move(rest)}};
+      for (std::size_t e = 0; e < eps.size(); e += 2) {
+        std::vector<SignedNet> next;
+        std::vector<std::size_t> permutation(static_cast<std::size_t>(N));
+        std::iota(permutation.begin(), permutation.end(), std::size_t{0});
+        do {
+          double sign = 1.0;
+          for (std::size_t k = 0; k < permutation.size(); ++k)
+            for (std::size_t l = 0; l < k; ++l)
+              if (permutation[l] > permutation[k]) sign = -sign;
+          for (const SignedNet &term : sum) {
+            SignedNet &product = next.emplace_back(sign * term.sign, term.net);
+            for (std::size_t k = 0; k < permutation.size(); ++k)
+              product.net.push_back({SUNFacKind::DeltaFund, N, eps[e][k], eps[e + 1][permutation[k]], -1, {}});
+          }
+        } while (std::next_permutation(permutation.begin(), permutation.end()));
+        sum = std::move(next);
+      }
+      return sum;
+    }
+
+    /// @brief Contract a single-group network with `ε` or fixed indices, with or without dressings.
+    inline SUNPoly contract_group_eps_fixed(int N, const std::vector<const SUNFac *> &net)
+    {
+      assert_no_open_labels(N, net); // before the rewriting, which can return 0 without looking at the labels
+      SUNPoly total;
+      for (const SignedNet &term : without_eps_and_fixed(N, net)) {
+        std::vector<const SUNFac *> factors;
+        for (const SUNFac &f : term.net)
+          factors.push_back(&f);
+        for (const SUNTerm &t : contract_group_dressed(N, factors))
+          poly_add_term(total, t.coeff * Cx{term.sign, 0.0}, t.dress);
+      }
+      for (SUNTerm &t : total)
+        snap_zero(t.coeff);
+      std::erase_if(total, [](const SUNTerm &t) { return t.coeff.re == 0.0 && t.coeff.im == 0.0; });
+      return total;
     }
 
   } // namespace sun_net_detail
@@ -1079,8 +1374,18 @@ namespace numtracer::inline network
   NUMTRACER_FUNC Cx sun_value(const SUNNet &net)
   {
     Cx r{1.0, 0.0};
-    for (const auto &[g, sub] : sun_net_detail::split_groups(net))
-      r = r * sun_net_detail::contract_group(g, sub);
+    for (const auto &[g, sub] : sun_net_detail::split_groups(net)) {
+      if (!sun_net_detail::has_eps_or_fixed(sub)) {
+        r = r * sun_net_detail::contract_group(g, sub);
+        continue;
+      }
+      for (const SUNFac *f : sub)
+        if (f->kind == SUNFacKind::DiagFund || f->kind == SUNFacKind::DiagAdj)
+          NT_THROW(std::invalid_argument, "sun_value: a diag(...) factor folds to a polynomial in its dressings; "
+                                          "use sun_value_dressed(net)");
+      const SUNPoly value = sun_net_detail::contract_group_eps_fixed(g, sub); // a number: one term or none
+      r = r * (value.empty() ? Cx{0.0, 0.0} : value.front().coeff);
+    }
     return r;
   }
 
@@ -1103,7 +1408,9 @@ namespace numtracer::inline network
 
     SUNPoly r{SUNTerm{Cx{1.0, 0.0}, {}}};
     for (const auto &[g, sub] : sun_net_detail::split_groups(net))
-      r = sun_net_detail::poly_mul(r, sun_net_detail::contract_group_dressed(g, sub));
+      r = sun_net_detail::poly_mul(r, sun_net_detail::has_eps_or_fixed(sub)
+                                          ? sun_net_detail::contract_group_eps_fixed(g, sub)
+                                          : sun_net_detail::contract_group_dressed(g, sub));
     return r;
   }
 #endif // NUMTRACER_DEFINE_BODIES

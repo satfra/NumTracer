@@ -181,6 +181,8 @@ DEFAULT_FLOWS=(
   # A trace that contracts to zero (ctest zero_trace_num): it must reach the kernel as a nt_zero_t, whose term
   # folds away. Cheap, hand-built.
   gen_zero_trace_numeric
+  # The option "SymmetryReduction" (ctest symmred_num): one loop traced in full and reduced. Cheap, hand-built.
+  gen_symmred_numeric
   # FIXED (integer) colour and flavour indices, i.e. FunKit's colour-split propagator blocks
   # (ctest flow_pinned_fund). Emits six kernels; its FORM twin is in FORM_FLOWS.
   gen_pinned_fund

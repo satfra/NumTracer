@@ -40,15 +40,15 @@ namespace numtracer::stats
     nt_u64 add_moved = 0;      ///< operator+ short-circuits that MOVED the surviving side (rvalue)
     nt_u64 ru_noop = 0;        ///< reduce_units pass-through early-exits (nothing to rewrite)
     nt_u64 dma_noop = 0;       ///< divThroughMonomialAtoms pass-through early-exits (no atoms)
-    nt_u64 dpa_pref = 0;       ///< divThroughPolyAtoms trials rejected by the lead pre-filter (no map copy)
+    nt_u64 dpa_pref = 0;       ///< divThroughPolyAtoms divisions ruled out without doing them
     nt_u64 fs_calls = 0;       ///< from_scratch invocations
     nt_u64 fs_terms_in = 0;    ///< Σ scratch terms entering from_scratch (sort size)
     nt_u64 ru_calls = 0;       ///< reduce_units invocations (non-empty groups)
     nt_u64 ru_work = 0;        ///< Σ work-stack items popped in reduce_units (branch blowup)
     nt_u64 dma_calls = 0;      ///< divThroughMonomialAtoms invocations
     nt_u64 dpa_calls = 0;      ///< divThroughPolyAtoms invocations
-    nt_u64 dpa_trials = 0;     ///< trial divisions attempted (past the lead pre-filter)
-    nt_u64 dpa_exact = 0;      ///< trial divisions that were exact
+    nt_u64 dpa_trials = 0;     ///< divisions attempted
+    nt_u64 dpa_exact = 0;      ///< divisions that were exact
     nt_u64 dpa_noop = 0;       ///< divThroughPolyAtoms pass-throughs (no multi-term atom present)
     // Dirac fold (contract.hpp)
     nt_u64 nd_calls = 0;       ///< trace_dirac_loop invocations (spinor loops)

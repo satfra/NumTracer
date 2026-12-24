@@ -18,6 +18,10 @@ namespace numtracer::inline poly
   ///        polynomial already carries round-off up to the prune threshold.
   inline constexpr double kPolyDivRelTol = kNoisePruneRelTol;
 
+  /// @brief Relative tolerance above which @ref mayDivide rules out a division, against the sum of the absolute values
+  ///        that enter a remainder. Far above @ref kPolyDivRelTol: a division that is let through is still tested.
+  inline constexpr double kDivisionRejectRelTol = 1e-6;
+
   /// @brief Absolute tolerance below which an SU(N) factor component snaps to 0.
   ///        These factors are exact rationals (× generator traces), so anything this small is the
   ///        √3 round-off the generator-table arithmetic leaves behind, well below any genuine value.

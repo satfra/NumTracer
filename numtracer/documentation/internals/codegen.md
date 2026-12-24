@@ -125,6 +125,54 @@ with `NT_VERTEX_COLLECT=1`, or by setting `NumTracer`Private`$ntVertexCollect = 
 generator script, as `tests/gen/gen_qcd_za3_147_numeric.wls` does. The propagator-numerator
 collection ($k=0$, at most two options apiece) is bounded and stays on unconditionally.
 
+## Symmetry reduction
+
+A flow projected at a symmetric momentum configuration contains the same diagram several times: its external legs are
+permuted, or the loop runs the other way. These copies are different functions of the loop momentum but have the same
+integral. `NumTrace[..., "SymmetryReduction" -> True]` keeps one of each and adds up their prefactors. It is off by
+default.
+
+Rotating the loop momentum, $l \to g\,l$, does not change a loop integral, so the diagrams $D_a(l)$ and $D_a(g\,l)$ have
+the same integral. The rotations used are those that map the external momenta onto each other up to a sign (12 for a
+triangle, 48 for a tetrahedron); they are read off the frame. A diagram $D_b$ is dropped if
+
+$$D_b(l) = c\,D_a(g\,l)$$
+
+for one of them, with a rational number $c$ that multiplies its prefactor when it is added to that of $D_a$. The equation
+is checked numerically for the complete diagram, coefficient and contracted tensors, at four random loop momenta to a
+relative accuracy of $10^{-9}$, with each dressing replaced by a random function of its arguments. So
+
+* no symmetry is assumed: if a vertex model is not symmetric under a permutation of its legs, the diagrams containing it
+  are not merged;
+* diagrams that are equal through an identity (Jacobi, $P^2 = P$) are found, and vanishing ones are dropped;
+* a symmetry that holds only for a sum of diagrams is not found.
+
+Every member of such an orbit can stand for it. The members are chosen such that all of them together need few distinct
+dressing and regulator calls (`ntSymmRepresentatives`): with trace tables, these calls are most of the runtime of a large
+kernel, in particular the lookups in three variables.
+
+Every scalar symbol must be known to depend on the loop momentum or not. Symbols in `"Args"` are known; others have to be
+declared, otherwise the reduction is skipped with the message `NumTrace::symmskip`:
+
+```mathematica
+NumTrace[net, "Frame" -> frame, "Args" -> args,
+  "SymmetryReduction" -> {"Constants" -> {k, xi},             (* do not depend on the loop momentum *)
+                          "AngleDefs" -> {cosl1p1 -> cos1}}]  (* expressions in "Args" *)
+```
+
+```{warning}
+The integrand changes, only the integral does not. Results move by the size of the angular quadrature error, and a
+quadrature that was accurate because the sum over permutations averaged its error may need more points.
+```
+
+It is skipped as well at finite temperature (a distinguished direction) and for dressed colour or flavour matrices. If
+FunKit's `"Symmetries"` option already removed the leg permutations, what remains to be found is the reversed loop and
+rotations that are not leg permutations.
+
+Example: a ghost six-point flow at a configuration with 24 symmetries goes from 4680 diagrams to 658, and its traces
+header from 42 MB to 7.4 MB. Its distinct three-variable lookups go from 221 to 154 by the reduction and to 68 by the
+choice of the representatives. The pass takes about 15 ms per diagram.
+
 ## Disconnected diagrams
 
 A single diagram can disconnect into several index-disjoint closed pieces (a quark loop *and* a

@@ -260,6 +260,25 @@ int main()
              {sun3.T(AdjIndex{a}, FundIndex{i}, FundIndex{j}), sun3.T(AdjIndex{a}, FundIndex{j}, FundIndex{k})});
        }));
 
+    ok("open epsilon leg throws", throws([&] {
+         (void)sun_value({sun3.eps({FundIndex{i}, FundIndex{j}, FundIndex{k}}),
+                          sun3.eps({FundIndex{i}, FundIndex{j}, FundIndex{c}})});
+       }));
+    ok("open leg next to a fixed index throws", throws([&] {
+         (void)sun_value({sun3.T(AdjIndex{a}, FundIndex{i}, FundIndex{j}), sun3.T(AdjIndex{a}, FundIndex{j}, FundIndex{k}),
+                          sun3.fixed(FundIndex{i}, 0)});
+       }));
+    ok("epsilon with the wrong number of indices throws",
+       throws([&] { (void)sun3.eps({FundIndex{i}, FundIndex{j}}); }));
+    ok("epsilons with too many terms throw (would run out of memory)", throws([&] {
+         SUN sun12(12);
+         std::vector<FundIndex> all;
+         for (int n = 0; n < 12; ++n)
+           all.push_back(FundIndex{n});
+         (void)sun_value({sun12.eps(all), sun12.eps(all)});
+       }));
+    ok("fixed component out of range throws", throws([&] { (void)sun3.fixed(FundIndex{i}, 3); }));
+
     // the DRESSED fold is a second contraction core with the same union-find; guard it too.
     auto arr = [](int dim) {
       std::vector<int> v(dim);

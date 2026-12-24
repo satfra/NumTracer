@@ -310,6 +310,20 @@ namespace numtracer::inline engine
     Poly contract(const LorentzNet &lor) { return trace({}, lor); }
     Poly contract(const LorentzNet &lor) const { return trace({}, lor); }
 
+    /// The components of the sum of products @p net over the indices that it leaves open, which have to be the
+    /// same in each of its terms. Every projector's atoms must already be registered.
+    LorentzTensor tensor(const LorentzNet &net) const
+    {
+      return ndetail::components(frozen_nsym(), net, comp_, atomDen_, units_);
+    }
+
+    /// The product of the network @p lor and of @p tensors, contracted to a scalar polynomial:
+    /// `F.contract(projT(mu, nu, l), {F.tensor(vertex), F.tensor(other_vertex)})`.
+    Poly contract(const LorentzNet &lor, const std::vector<LorentzTensor> &tensors) const
+    {
+      return ndetail::contract(frozen_nsym(), {}, lor, comp_, atomDen_, units_, space_, tensors);
+    }
+
     /// A chain with dressed-numerator SLOTS, collected per dressing monomial (see @ref DSlotOpt).
     /// Like the plain @ref trace, this overload assigns atoms to projectors built without one.
     DressedPoly trace(const std::vector<DChainTok> &chain, std::vector<DSlot> slots, LorentzNet lor)
@@ -322,9 +336,10 @@ namespace numtracer::inline engine
       return std::as_const(*this).trace(chain, slots, lor);
     }
 
-    DressedPoly trace(const std::vector<DChainTok> &chain, const std::vector<DSlot> &slots, const LorentzNet &lor) const
+    DressedPoly trace(const std::vector<DChainTok> &chain, const std::vector<DSlot> &slots, const LorentzNet &lor,
+                      const std::vector<LorentzTensor> &tensors = {}) const
     {
-      return ndetail::contract_dressed(frozen_nsym(), chain, slots, lor, comp_, atomDen_, units_, space_);
+      return ndetail::contract_dressed(frozen_nsym(), chain, slots, lor, comp_, atomDen_, units_, space_, tensors);
     }
 
     /// Generated code: the slots' dressing is carried outside, so the result is a plain polynomial.

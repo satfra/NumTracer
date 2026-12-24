@@ -778,6 +778,61 @@ int main()
     if (!(cdiff(a, c) > 1e-12)) ++fails;
   }
 
+  // ---- L) sums given by their components, against the product multiplied out into one net ----------
+  std::printf("\n== L: tensors by components vs the net multiplied out ==\n");
+  {
+    nm::Frame F;
+    const nm::Symbol P = F.symbol("P"), Q = F.symbol("Q");
+    const auto [C, S] = F.angle("theta");
+    const auto [mu, nu, a, b, c, d, e, f] = F.indices<8>();
+    const nm::Momentum p = F.momentum(P, 0, 0, 0), q = F.momentum(Q * C, Q * S, 0, 0);
+    // A packed exponent is at most 31: the power 20 fits, but not the product of two of them, and 40 does not fit
+    const auto high = [&](int power) {
+      nm::Poly result = nm::Poly(P) * nm::Poly(Q);
+      for (int i = 1; i < power; ++i)
+        result = result * (nm::Poly(P) * nm::Poly(Q));
+      return F.momentum(result, P, Q, 0);
+    };
+    const nm::Momentum h20 = high(20), h40 = high(40);
+    const auto proj = [](LorentzIndex x, LorentzIndex y, const nm::Momentum &k, int atom) {
+      return nm::LorentzNet{{Cx{1, 0}, {ntest::fprojT(x.id, y.id, k.lc, atom)}}};
+    };
+    // three momenta that add up to zero, as at a vertex of three gluons
+    const auto vertex = [&](LorentzIndex x, LorentzIndex y, LorentzIndex z, const nm::Momentum &k1, const nm::Momentum &k2) {
+      return nm::metric(x, y) * nm::vec(z, k1 - k2) + nm::metric(y, z) * nm::vec(x, k1 + 2. * k2) +
+             (-1.) * (nm::metric(z, x) * nm::vec(y, 2. * k1 + k2));
+    };
+    const auto check = [&](const char *name, const nm::LorentzNet &rest, const std::vector<nm::LorentzNet> &sums) {
+      nm::LorentzNet product = rest;
+      std::vector<nm::LorentzTensor> tensors;
+      for (const nm::LorentzNet &sum : sums) {
+        product = product * sum;
+        tensors.push_back(F.tensor(sum));
+      }
+      const nm::Frame &frame = F;
+      const nm::Poly expected = frame.contract(product), got = frame.contract(rest, tensors);
+      double error = 0, size = 0;
+      for (int i = 0; i < 20; ++i) {
+        const auto point = F.at(1 + 0.2 * U(rng), 1 + 0.2 * U(rng), 0.8 * U(rng));
+        const Cx x = F.eval(expected, point), y = F.eval(got, point);
+        size = std::max(size, std::abs(x.re));
+        error = std::max(error, cdiff(x, y));
+      }
+      const bool ok = size > 1e-3 && error < 1e-10 * size;
+      std::printf("  %s: |a|=%.3e |a-b|=%.3e %s\n", name, size, error, ok ? "ok" : "FAIL");
+      if (!ok) ++fails;
+    };
+    const nm::LorentzNet lines = proj(a, b, q, 0) * proj(c, d, q - p, 1) * proj(mu, nu, p, 2);
+    F.add_denominators({lines});
+    const nm::LorentzNet left = vertex(mu, a, d, p, -1. * q), right = vertex(nu, c, b, -1. * p, q - p);
+    check("gluon loop", lines, {left, right});
+    check("no net besides the tensors", {nm::LorentzTerm{}}, {lines, left, right});
+    check("a sum without open indices", lines, {left, right, nm::vec(e, p) * nm::vec(e, q) + nm::metric(e, f) * nm::metric(e, f)});
+    for (const nm::Momentum &h : {h20, h40})
+      check("large exponents", proj(a, b, q, 0),
+            {nm::vec(a, h) * nm::vec(c, q) + nm::vec(a, p) * nm::vec(c, h), nm::vec(b, h) * nm::vec(c, h) + nm::metric(b, c)});
+  }
+
   std::printf(fails == 0 ? "\nALL TESTS PASSED\n" : "\nTESTS FAILED\n");
   return fails ? 1 : 0;
 }

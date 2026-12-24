@@ -190,6 +190,61 @@ namespace numtracer::inline network
     /// (measurements in docs/NUMTRACER_DESIGN_NOTES.md).
     inline constexpr std::size_t kNormGuardMax = 2000;
 
+    /// Limits of @ref search_variable_order: the number of trials, and the number of monomials all trials
+    /// together may lower.
+    inline constexpr std::size_t kOrderTrials = 400, kOrderTrialMonos = 40000;
+
+    /// @brief Search for an order of the variables, fixed for the whole polynomial, whose Horner scheme
+    ///        needs fewer than @p ops instructions (normalised lowering).
+    ///
+    /// The greedy pivot takes the most frequent variable of each sub-polynomial, so equal factors in
+    /// different branches are often split differently and not shared. With one order for all branches they
+    /// are shared more often, but which order is good can only be found by trying: random orders first, then
+    /// moves of single variables in the best one. The random numbers are the same in every run.
+    /// @return the rank of each envId; empty if nothing was better
+    inline std::vector<int> search_variable_order(const std::vector<LMono> &monos, std::size_t ops)
+    {
+      std::vector<int> ids;
+      for (const LMono &m : monos)
+        for (auto [id, e] : m.vp)
+          ids.push_back(id);
+      std::sort(ids.begin(), ids.end());
+      ids.erase(std::unique(ids.begin(), ids.end()), ids.end());
+      const std::size_t trials = monos.size() < 3 ? 0 : std::min(kOrderTrials, kOrderTrialMonos / monos.size());
+      if (ids.size() < 2) return {};
+
+      std::uint64_t state = 0;
+      auto random = [&](std::size_t n) { return static_cast<std::size_t>(splitmix64_finalise(++state) % n); };
+      auto ranks = [&](const std::vector<int> &order) {
+        std::vector<int> rank(static_cast<std::size_t>(ids.back()) + 1, 0);
+        for (std::size_t i = 0; i < order.size(); ++i)
+          rank[static_cast<std::size_t>(order[i])] = static_cast<int>(i);
+        return rank;
+      };
+      std::vector<int> best;
+      std::size_t bestOps = SIZE_MAX;
+      for (std::size_t t = 0; t < trials; ++t) {
+        std::vector<int> order = best.empty() ? ids : best;
+        if (4 * t < trials)
+          for (std::size_t i = order.size() - 1; i > 0; --i)
+            std::swap(order[i], order[random(i + 1)]);
+        else {
+          const std::size_t from = random(order.size()), to = random(order.size());
+          const int id = order[from];
+          order.erase(order.begin() + static_cast<std::ptrdiff_t>(from));
+          order.insert(order.begin() + static_cast<std::ptrdiff_t>(to), id);
+        }
+        const std::vector<int> rank = ranks(order);
+        rdetail::RBuilder scratch;
+        scale_into(scratch, horner(scratch, monos, true, &rank));
+        if (scratch.ins.size() > bestOps) continue; // equal ones are taken, to move on
+        bestOps = scratch.ins.size();
+        best = std::move(order);
+      }
+      if (bestOps >= ops) return {};
+      return ranks(best);
+    }
+
     /// Pick the cheapest Horner ordering of @p monos (costed on scratch builders), then replay it into
     /// @p builder (so several parts — e.g. a trace's real and imaginary halves — share one CSE stream). Returns
     /// the result slot in @p builder. Takes the monomials by value so the no-sweep path (numOrderings <= 1,
@@ -249,6 +304,8 @@ namespace numtracer::inline network
         rdetail::RBuilder sp;
         scale_into(sp, horner(sp, chosen, false));
         if (sp.ins.size() < normOps) useNorm = false;
+        const std::vector<int> order = search_variable_order(chosen, std::min(normOps, sp.ins.size()));
+        if (!order.empty()) return scale_into(builder, horner(builder, std::move(chosen), true, &order));
       }
       return scale_into(builder, horner(builder, std::move(chosen), useNorm));
     }

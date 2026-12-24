@@ -139,11 +139,17 @@ unitLoopMixedFrameSpec[frame_, magSym_] := Module[
     {svKeys, loopKeys, spatKeys, extUnit, extFrame, pf, defs, groups = {}, n = 0, nf, nfS, nfE, dirSeen = <||>,
      dirSyms},
     (* direction list -> list of ntU$ symbols (0 where the direction vanishes); one unit group per
-       DISTINCT direction list, minted on first sight and reused by every later key that matches *)
+       DISTINCT direction list, minted on first sight and reused by every later key that matches.
+       The opposite direction takes the same symbols with a minus sign: with symbols of its own,
+       nothing would cancel between the momenta q and -q. *)
     dirSyms[kind_, dirs_List] :=
-      With[{key = {kind, Simplify /@ dirs}},
-        If[KeyExistsQ[dirSeen, key],
-          dirSeen[key],
+      With[{key = {kind, Simplify /@ dirs}, opposite = {kind, Simplify /@ (-dirs)}},
+        Which[
+          KeyExistsQ[dirSeen, key],
+            dirSeen[key],
+          KeyExistsQ[dirSeen, opposite],
+            -dirSeen[opposite],
+          True,
           Module[{grp = {}, syms},
             syms =
               Map[

@@ -906,8 +906,17 @@ ntAtomInfo[a_] := Switch[a,
   _,
     With[{K = Head[a] @@ (ntExpand /@ List @@ a)},
       {{"call", K}, {a, Head[a] @@ (ntCollectAtoms[ntExpand[#]] & /@ List @@ a)}, Identity}]];
-canonicalizeScalarAtoms[net_] := Module[{atoms, height, hs, repl = <||>, cands = <||>, spell = <||>, info},
-  atoms = DeleteDuplicates @ Cases[net, a : ntAtomPat /; scalarQ[a], {0, Infinity}];
+(* f mapped over the maximal tensor-free subexpressions of net. The terms of a large net share most of their factors, so
+   every distinct subexpression is visited once. The recursive local definition outlives the Module, so it is cleared. *)
+ntMapScalars[f_, net_] := Module[{memo = <||>, walk, res},
+  walk[e_?AtomQ] := e;
+  walk[e_] := Lookup[memo, Key[e], memo[e] = If[scalarQ[e], f[e], walk /@ e]];
+  res = walk[net];
+  Clear[walk, memo];
+  res];
+canonicalizeScalarAtoms[net_] := Module[{scalars, atoms, height, hs, repl = <||>, cands = <||>, spell = <||>, info},
+  scalars = Flatten[Last @ Reap[ntMapScalars[Sow[#, "scalar"] &, net], "scalar"], 2];
+  atoms = DeleteDuplicates @ Cases[scalars, ntAtomPat, {1, Infinity}];
   If[atoms === {}, Return[net, Module]];
   (* how many atom layers an atom contains: inner atoms are rewritten first *)
   height[a_] := height[a] = 1 + Max[0, height /@ DeleteDuplicates@Cases[a, x : ntAtomPat /; scalarQ[x], {1, Infinity}]];
@@ -921,7 +930,7 @@ canonicalizeScalarAtoms[net_] := Module[{atoms, height, hs, repl = <||>, cands =
         DeleteDuplicates[First /@ Values[info]]];
       Scan[(repl[#] = info[#][[3]][spell[info[#][[1]]]]) &, level]],
     {h, Union[Values[hs]]}];
-  net /. Dispatch[Normal[repl]]];
+  With[{rr = Dispatch[Normal[repl]]}, ntMapScalars[# /. rr &, net]]];
 
 (* ---- env-id layout ---------------------------------------------------------- *)
 
@@ -946,7 +955,8 @@ frameMask[components_List] := FromDigits[Reverse[Boole[# =!= 0 && # =!= 0.] & /@
 (* Each SU(N) group head carries its own rank N as the first argument (baked in when the
    network is built — Global`Nc for colour, the FromFunKit "FlavourGroup" option for the
    isospin group), so NumTrace itself takes no group option. *)
-Options[NumTrace] = {"Frame" -> <||>, "Args" -> {}, "Dressings" -> {}, "DressingCollection" -> True};
+Options[NumTrace] = {"Frame" -> <||>, "Args" -> {}, "Dressings" -> {}, "DressingCollection" -> True,
+  "SymmetryReduction" -> False};
 
 (* the "DressingCollection" value of the most recent FromFunKit call; None = no FromFunKit yet *)
 $ntFromFunKitDressCollect = None;
@@ -1013,6 +1023,10 @@ NumTrace[net_, OptionsPattern[]] := Block[{$ntProfOn = TrueQ[$NumTracerVerbose],
      would drop non-vanishing even branches. Only all-odd diagrams are dropped; this is pure pruning,
      since the per-branch trace zeroes odd branches on its own. *)
   diagrams = ntProfTimed["oddTracePrune", Select[diagrams, ! vanishingOddTraceQ[#] &]];
+  (* diagrams that a rotation of the loop momentum maps onto each other: one is kept (SymmetryReduction.m) *)
+  If[OptionValue["SymmetryReduction"] =!= False,
+    diagrams = ntProfTimed["symmetryReduce", symmetryReduce[diagrams, frame, args, OptionValue["SymmetryReduction"]]];
+    net2 = diagrams];
 
   (* Validate every distributed diagram BEFORE analyseDiagram assigns axis ids (one id per DISTINCT
      label), per diagram because only after expandBridges is "1 = free, 2 = contracted" the

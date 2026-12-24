@@ -89,6 +89,8 @@ The two front-ends describe the *same* engine, so every DSL head has a C++ build
 | structure constant $f^{abc}$ | `ntSUNf[N, a, b, c]` | `su.f(a, b, c)` |
 | symmetric tensor $d^{abc}$ | `ntSUNd[N, a, b, c]` | `su.d(a, b, c)` |
 | adjoint / fundamental $\delta$ | `ntSUNDeltaAdj` / `ntSUNDeltaFund` | `su.delta(a, b)` / `su.delta(i, j)` |
+| fundamental $\varepsilon_{i_1\dots i_N}$ | `ntEpsFund[N, i, j, ...]` | `su.eps({i, j, ...})` |
+| fundamental index fixed to a component | an integer from FunKit (1-based) | `su.fixed(i, c)` (0-based) |
 | contract | `NumTrace` + `MakeNTKernel` | `F.trace(chain, net)`, `F.contract(net)`, `su.value(net)` |
 
 ## Mapping your own theory

@@ -94,7 +94,8 @@ namespace numtracer::inline engine
                                                 const std::vector<DSlot> &slots, const LorentzNet &lor,
                                                 const std::vector<std::array<Poly, 4>> &comp,
                                                 const std::vector<Poly> &atomDen,
-                                                const std::vector<std::vector<int>> &units, const Space &space);
+                                                const std::vector<std::vector<int>> &units, const Space &space,
+                                                const std::vector<LorentzTensor> &tensors = {});
     /// @brief STRUCTURAL variant of @ref contract_dressed: contract the collected slots into a PLAIN
     ///        @ref Poly, DISCARDING the dressing dimension (the dressing monomial keys are summed
     ///        away). The generator strips each option's dressing (`coeff`→1, `dress`→{}) into a
@@ -290,12 +291,13 @@ namespace numtracer::inline engine
                                                 const std::vector<DSlot> &slots, const LorentzNet &lor,
                                                 const std::vector<std::array<Poly, 4>> &comp,
                                                 const std::vector<Poly> &atomDen,
-                                                const std::vector<std::vector<int>> &units, const Space &space)
+                                                const std::vector<std::vector<int>> &units, const Space &space,
+                                                const std::vector<LorentzTensor> &tensors)
     {
       check_dressed_inputs(chain, slots, lor, comp.size(), atomDen.size());
       return dress_collect(nsym, chain, slots, [&](const DiracChain &d, const std::vector<LorentzFactor> &slotFacs) {
-        return slotFacs.empty() ? contract_net(nsym, d, lor, comp, atomDen, units)
-                                : contract_net(nsym, d, with_slot_facs(lor, slotFacs), comp, atomDen, units);
+        return slotFacs.empty() ? contract_net(nsym, d, lor, comp, atomDen, units, tensors)
+                                : contract_net(nsym, d, with_slot_facs(lor, slotFacs), comp, atomDen, units, tensors);
       });
     }
 
@@ -307,8 +309,8 @@ namespace numtracer::inline engine
     {
       check_dressed_inputs(chain, slots, lor, comp.size(), atomDen.size());
       return dress_collect_mp(nsym, chain, slots, [&](const DiracChain &d, const std::vector<LorentzFactor> &slotFacs) {
-        return slotFacs.empty() ? contract_net(nsym, d, lor, comp, atomDen, units)
-                                : contract_net(nsym, d, with_slot_facs(lor, slotFacs), comp, atomDen, units);
+        return slotFacs.empty() ? contract_net(nsym, d, lor, comp, atomDen, units, {})
+                                : contract_net(nsym, d, with_slot_facs(lor, slotFacs), comp, atomDen, units, {});
       });
     }
   } // namespace ndetail

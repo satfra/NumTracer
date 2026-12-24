@@ -87,6 +87,12 @@ constexpr int horner(rdetail::RBuilder &w, std::vector<LMono> terms) {
 `best_into` (`gen.hpp`) runs `horner` under a few pivot orderings on throwaway builders and keeps
 the ordering that emits the fewest instructions.
 
+For polynomials of up to 2000 monomials it then calls `search_variable_order`. The most frequent
+variable is chosen anew in each branch, so equal factors in different branches can be split
+differently and are then not shared. The search instead tries up to 400 orders of the variables,
+each fixed for the whole polynomial (`choose_pivot` with `order`), and `best_into` uses the best one
+if it needs fewer instructions. The random numbers in it are the same in every run.
+
 ## Real value-numbering: `RBuilder`
 
 Every `rconst`/`rvar`/`rmul`/`radd`/`rsub`/`rneg` above appends into an `RBuilder`

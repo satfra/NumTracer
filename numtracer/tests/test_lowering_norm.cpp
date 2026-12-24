@@ -24,6 +24,7 @@
 
 using namespace numtracer::network;
 using namespace numtracer::network::rdetail;
+using numtracer::network::gdetail::search_variable_order;
 
 namespace
 {
@@ -140,6 +141,55 @@ int main()
       RBuilder b;
       scale_into(b, horner(b, ms, kModes[m]));
       slots[m] += static_cast<long>(b.ins.size());
+    }
+  }
+
+  // ---- one order of the variables for the whole polynomial --------------------------------------
+  // (x0 + x1 x2)^3 (x3 + x1 x4)^2, multiplied out, plus random polynomials
+  {
+    std::vector<std::vector<LMono>> polynomials{{}};
+    const double cube[] = {1, 3, 3, 1}, square[] = {1, 2, 1};
+    for (int i = 0; i <= 3; ++i)
+      for (int j = 0; j <= 2; ++j) {
+        std::vector<std::pair<int, int>> vp;
+        for (const auto &power : {std::pair{0, 3 - i}, {1, i + j}, {2, i}, {3, 2 - j}, {4, j}})
+          if (power.second > 0) vp.push_back(power);
+        polynomials[0].push_back(mono(cube[i] * square[j], std::move(vp)));
+      }
+    for (int trial = 0; trial < 20; ++trial) {
+      std::vector<LMono> &ms = polynomials.emplace_back();
+      for (int i = 0; i < 20; ++i) {
+        std::vector<std::pair<int, int>> vp;
+        for (int id = 0; id < 5; ++id)
+          if (const int power = static_cast<int>(rng() % 3); power > 0) vp.push_back({id, power});
+        ms.push_back(mono(1 + static_cast<double>(rng() % 5), std::move(vp)));
+      }
+    }
+    for (std::size_t p = 0; p < polynomials.size(); ++p) {
+      const std::vector<LMono> &ms = polynomials[p];
+      const std::string name = "variable order " + std::to_string(p);
+      RBuilder greedy;
+      scale_into(greedy, horner(greedy, ms, true));
+      const std::vector<int> order = search_variable_order(ms, greedy.ins.size());
+      if (order != search_variable_order(ms, greedy.ins.size())) {
+        std::printf("  FAIL %s: not reproducible\n", name.c_str());
+        ++failures;
+      }
+      if (order.empty()) {
+        if (p == 0) {
+          std::printf("  FAIL %s: nothing found\n", name.c_str());
+          ++failures;
+        }
+        continue;
+      }
+      RBuilder ordered;
+      const int root = scale_into(ordered, horner(ordered, ms, true, &order));
+      const double ref = evaluate(ms, f), got = interpret(ordered.ins, root, f);
+      if (ordered.ins.size() >= greedy.ins.size() || !(std::fabs(got - ref) < 1e-11 * std::fabs(ref))) {
+        std::printf("  FAIL %s: %zu instructions, greedy %zu; ref=%.17g got=%.17g\n", name.c_str(),
+                    ordered.ins.size(), greedy.ins.size(), ref, got);
+        ++failures;
+      }
     }
   }
 

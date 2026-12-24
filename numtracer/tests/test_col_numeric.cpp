@@ -25,6 +25,18 @@ int main() {
     if (!ok) ++fail;
   };
 
+  // a dressed value with the number D(id) for each dressing id
+  auto evalPoly = [](const SUNPoly &p, auto &&D) {
+    Cx s{0, 0};
+    for (const auto &t : p) {
+      Cx c = t.coeff;
+      for (int id : t.dress) c = c * Cx{D(id), 0.0};
+      s = s + c;
+    }
+    return s;
+  };
+  auto ones = [](int) { return 1.0; };
+
   // ---- adjoint: numeric net == analytic ----------------------------------------------------
   std::printf("[adjoint nets — numeric vs analytic]\n");
   // f^{acd} f^{acd} = N(N^2-1): SU(3) -> 24, SU(2) -> 6.
@@ -130,6 +142,98 @@ int main() {
     rep("SU(3) d^{123} (=0)", dAt(0, 1, 6), Cx{0, 0});
   }
 
+  // ---- generators traversed against their row -> column order: the transposed matrix ----------
+  std::printf("[transposed generators — numeric vs analytic]\n");
+  {
+    // From Σ_a T^a_{ij} T^a_{kl} = ½(δ_{il} δ_{jk} − δ_{ij} δ_{kl}/N).
+    const AdjIndex a{0}, b{1}, c{2};
+    const FundIndex i{10}, j{11}, k{12}, l{13};
+    // T^a_{ij} T^a_{ij} = (N−1)/2
+    rep("SU(2) T^a_{ij} T^a_{ij} (=1/2)", sun_value(sun2.T(a, i, j) * sun2.T(a, i, j)), Cx{0.5, 0});
+    rep("SU(3) T^a_{ij} T^a_{ij} (=1)", sun_value(sun3.T(a, i, j) * sun3.T(a, i, j)), Cx{1, 0});
+    rep("SU(5) T^a_{ij} T^a_{ij} (=2)", sun_value(sun5.T(a, i, j) * sun5.T(a, i, j)), Cx{2, 0});
+    // the order of the factors and of a delta's labels does not matter
+    rep("SU(3) T^a_{ij} δ_{kj} T^a_{ik} (=1)", sun_value(sun3.T(a, i, j) * sun3.delta(k, j) * sun3.T(a, i, k)), Cx{1, 0});
+    // all three reversed is tr(T^a T^c T^b)
+    rep("SU(3) f T T T reversed (=-6 i)",
+        sun_value(sun3.f(a, b, c) * sun3.T(a, j, i) * sun3.T(b, k, j) * sun3.T(c, i, k)), Cx{0, -6});
+    // T^a_{ij} T^b_{jk} T^a_{lk} T^b_{li} = ½ T^b_{ji} T^b_{ji} − T^b_{ik} T^b_{ki}/(2N)
+    //   = (N−1)/4 − (N²−1)/(4N) = −(N−1)/(4N)
+    rep("SU(3) T T Tᵀ T (=-1/6)",
+        sun_value(sun3.T(a, i, j) * sun3.T(b, j, k) * sun3.T(a, l, k) * sun3.T(b, l, i)), Cx{-1.0 / 6.0, 0});
+    // with a dressed line: T^a_{ij} D_{jk} T^a_{ik} = ½(1 − 1/N) Σ D; D = (1,2,3) -> 2
+    rep("SU(3) T D Tᵀ (D=1,2,3, =2)",
+        evalPoly(sun_value_dressed(sun3.T(a, i, j) * sun3.diag(j, k, {0, 1, 2}) * sun3.T(a, i, k)),
+                 [](int d) { return d + 1.0; }),
+        Cx{2, 0});
+  }
+
+  // ---- ε_{i1…iN} --------------------------------------------------------------------------------
+  std::printf("[fundamental Levi-Civita — numeric vs analytic]\n");
+  {
+    const AdjIndex a{0};
+    const FundIndex i{10}, j{11}, k{12}, l{13}, m{14};
+    SUN sun4(4);
+    rep("SU(2) ε.ε (=2)", sun_value(sun2.eps({i, j}) * sun2.eps({i, j})), Cx{2, 0});
+    rep("SU(3) ε.ε (=6)", sun_value(sun3.eps({i, j, k}) * sun3.eps({i, j, k})), Cx{6, 0});
+    rep("SU(4) ε.ε (=24)", sun_value(sun4.eps({i, j, k, l}) * sun4.eps({i, j, k, l})), Cx{24, 0});
+    rep("SU(3) ε_{ijk} ε_{kji} (=-6)", sun_value(sun3.eps({i, j, k}) * sun3.eps({k, j, i})), Cx{-6, 0});
+    // T^a_{ii} T^a_{jj} − T^a_{ij} T^a_{ji} = −4
+    rep("SU(3) ε_{ijk} ε_{lmk} T^a_{il} T^a_{jm} (=-4)",
+        sun_value(sun3.eps({i, j, k}) * sun3.eps({l, m, k}) * sun3.T(a, i, l) * sun3.T(a, j, m)), Cx{-4, 0});
+    // pseudo-reality of SU(2): (ε T^a ε)_{il} = T^a_{li}
+    rep("SU(2) ε T ε T (=3/2)",
+        sun_value(sun2.eps({i, j}) * sun2.T(a, j, k) * sun2.eps({k, l}) * sun2.T(a, i, l)), Cx{1.5, 0});
+    rep("SU(3) ε_{iij} ε_{jkk} (=0)", sun_value(sun3.eps({i, i, j}) * sun3.eps({j, k, k})), Cx{0, 0});
+    // an odd number of them
+    rep("SU(2) ε_{ii} (=0)", sun_value({sun2.eps({i, i})}), Cx{0, 0});
+    rep("SU(2) ε_{ij} T^a_{ij} T^a_{kk} (=0)",
+        sun_value(sun2.eps({i, j}) * sun2.T(a, i, j) * sun2.T(a, k, k)), Cx{0, 0});
+    // a determinant: ε_{ijk} ε_{lmk} D_{il} D'_{jm} with both D = diag(1,2,3): 2·(2 + 3 + 6)
+    rep("SU(3) ε ε D D (D=1,2,3, =22)",
+        evalPoly(sun_value_dressed(sun3.eps({i, j, k}) * sun3.eps({l, m, k}) * sun3.diag(i, l, {0, 1, 2}) *
+                                   sun3.diag(j, m, {0, 1, 2})),
+                 [](int d) { return d + 1.0; }),
+        Cx{22, 0});
+  }
+
+  // ---- indices fixed to one component ------------------------------------------------------------
+  std::printf("[fixed components — numeric vs analytic]\n");
+  {
+    const AdjIndex a{0};
+    // T^a_{pq} T^a_{rs} with numbers p, q, r, s
+    auto TT = [&](int p, int q, int r, int s) {
+      const FundIndex i{10}, j{11}, k{12}, l{13};
+      return sun_value(sun3.T(a, i, j) * sun3.T(a, k, l) * sun3.fixed(i, p) * sun3.fixed(j, q) * sun3.fixed(k, r) *
+                       sun3.fixed(l, s));
+    };
+    rep("SU(3) T^a_{12} T^a_{21} (=1/2)", TT(0, 1, 1, 0), Cx{0.5, 0});
+    rep("SU(3) T^a_{12} T^a_{12} (=0)", TT(0, 1, 0, 1), Cx{0, 0});
+    rep("SU(3) T^a_{11} T^a_{11} (=1/3)", TT(0, 0, 0, 0), Cx{1.0 / 3.0, 0});
+    rep("SU(3) T^a_{11} T^a_{22} (=-1/6)", TT(0, 0, 1, 1), Cx{-1.0 / 6.0, 0});
+    rep("SU(3) T^a_{12} T^a_{31} (=0)", TT(0, 1, 2, 0), Cx{0, 0});
+    const FundIndex i{10}, j{11}, k{12};
+    rep("δ_{11} (=1)", sun_value(sun3.delta(i, j) * sun3.fixed(i, 0) * sun3.fixed(j, 0)), Cx{1, 0});
+    rep("δ_{12} (=0)", sun_value(sun3.delta(i, j) * sun3.fixed(i, 0) * sun3.fixed(j, 1)), Cx{0, 0});
+    // T^a_{1i} D_{ij} T^a_{j1} = ½ Σ D − D_1/6; D = (1,2,3) -> 17/6
+    rep("SU(3) (T D T)_{11} (D=1,2,3, =17/6)",
+        evalPoly(sun_value_dressed(sun3.T(a, k, i) * sun3.diag(i, j, {0, 1, 2}) * sun3.T(a, j, FundIndex{13}) *
+                                   sun3.fixed(k, 0) * sun3.fixed(FundIndex{13}, 0)),
+                 [](int d) { return d + 1.0; }),
+        Cx{17.0 / 6.0, 0});
+    auto eps3 = [&](int p, int q, int r) {
+      return sun_value(sun3.eps({i, j, k}) * sun3.fixed(i, p) * sun3.fixed(j, q) * sun3.fixed(k, r));
+    };
+    rep("ε_{123} (=1)", eps3(0, 1, 2), Cx{1, 0});
+    rep("ε_{213} (=-1)", eps3(1, 0, 2), Cx{-1, 0});
+    rep("ε_{112} (=0)", eps3(0, 0, 1), Cx{0, 0});
+    // the other group is not affected
+    rep("SU(3) ε_{123} x SU(2) f.f (=6)",
+        sun_value(sun3.eps({i, j, k}) * sun3.fixed(i, 0) * sun3.fixed(j, 1) * sun3.fixed(k, 2) *
+                  sun2.f(AdjIndex{0}, AdjIndex{1}, AdjIndex{2}) * sun2.f(AdjIndex{0}, AdjIndex{1}, AdjIndex{2})),
+        Cx{6, 0});
+  }
+
   // ---- backward compat: cf/cdelta (g defaulted to 3) ------
   std::printf("[backward-compat — committed adjoint nets via sun3.f()/sun3.deltaAdj()]\n");
   {
@@ -153,16 +257,6 @@ int main() {
     // gets its own id (0..dim-1), so a leaf id names its component; D maps an id -> real value.
     auto arr = [](int dim) { std::vector<int> v(dim); for (int i = 0; i < dim; ++i) v[i] = i; return v; };
     // evaluate a SUNPoly at a dressing-id assignment D(id) -> real value.
-    auto evalPoly = [](const SUNPoly &p, auto &&D) {
-      Cx s{0, 0};
-      for (const auto &t : p) {
-        Cx c = t.coeff;
-        for (int id : t.dress) c = c * Cx{D(id), 0.0};
-        s = s + c;
-      }
-      return s;
-    };
-    auto ones = [](int) { return 1.0; };
 
     // (a) all D_a == 1 reproduces the undressed delta — the δ-reduction invariant (fund + adj).
     {

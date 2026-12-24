@@ -260,6 +260,54 @@ namespace numtracer::inline poly
       return true;
     }
     bool operator!=(const MonoExp &o) const { return !(*this == o); }
+
+    /// Whether this monomial divides `o`: no exponent is larger than in `o`.
+    bool divides(const MonoExp &o) const
+    {
+      if (!overflow && !o.overflow) {
+        for (int word = 0; word < 2; ++word) {
+          const std::uint64_t a = o.packed[word], b = packed[word];
+          // The borrow counterpart of the carry test at kFieldTop
+          if ((((~a & b) | ((~a | b) & (a - b))) & kFieldTop) != 0) return false;
+        }
+        return true;
+      }
+      const int n = std::max(symbolCount(), o.symbolCount());
+      for (int k = 0; k < n; ++k)
+        if (get(k) > o.get(k)) return false;
+      return true;
+    }
+    /// The exponents of the product of two monomials.
+    friend MonoExp operator+(const MonoExp &a, const MonoExp &b)
+    {
+      MonoExp result;
+      if (!a.overflow && !b.overflow) {
+        bool carry = false;
+        for (int word = 0; word < 2; ++word) {
+          const std::uint64_t wa = a.packed[word], wb = b.packed[word], sum = wa + wb;
+          carry |= (((wa & wb) | ((wa | wb) & ~sum)) & kFieldTop) != 0;
+          result.packed[word] = sum;
+        }
+        if (!carry) return result;
+        result.packed = {};
+      }
+      for (int k = std::max(a.symbolCount(), b.symbolCount()) - 1; k >= 0; --k)
+        result.set(k, static_cast<MonoExpT>(a.get(k) + b.get(k)));
+      return result;
+    }
+    /// The exponents of the quotient of two monomials, where `b` must divide `a`.
+    friend MonoExp operator-(const MonoExp &a, const MonoExp &b)
+    {
+      MonoExp result;
+      if (!a.overflow && !b.overflow) {
+        for (int word = 0; word < 2; ++word)
+          result.packed[word] = a.packed[word] - b.packed[word];
+        return result;
+      }
+      for (int k = std::max(a.symbolCount(), b.symbolCount()) - 1; k >= 0; --k)
+        result.set(k, static_cast<MonoExpT>(a.get(k) - b.get(k)));
+      return result;
+    }
   };
 
   using MonoAtoms = gch::small_vector<MonoAtomT, kMonoAtomInline, NarrowAlloc<MonoAtomT>>;
@@ -1296,6 +1344,128 @@ namespace numtracer::inline poly
     return std::move(p);
   }
 
+  /// Terms without inverse atoms: distinct exponents in increasing order, with their coefficients.
+  using ExpTerms = std::vector<std::pair<MonoExp, Cx>>;
+
+  /// The larger of |re| and |im|, the size of a coefficient in the tolerance tests.
+  inline double maxPart(const Cx &c) { return std::max(std::fabs(c.re), std::fabs(c.im)); }
+
+  /// The number that @ref mayDivide puts in for symbol `k`, to a power: generic, but close to 1, so that all monomials
+  /// have about the same size.
+  inline double genericPower(int k, int power)
+  {
+    static const auto value = [](int symbol) { return 0.9 + 0.2 * std::fmod((symbol + 1) * 0.6180339887498949, 1.0); };
+    static const auto table = [] {
+      std::array<std::array<double, MonoExp::kMaxExp + 1>, MonoExp::kInlineSyms> powers{};
+      for (int symbol = 0; symbol < MonoExp::kInlineSyms; ++symbol)
+        for (int n = 0; n <= MonoExp::kMaxExp; ++n)
+          powers[(std::size_t)symbol][(std::size_t)n] = std::pow(value(symbol), n);
+      return powers;
+    }();
+    if (k < MonoExp::kInlineSyms && power >= 0 && power <= MonoExp::kMaxExp)
+      return table[(std::size_t)k][(std::size_t)power];
+    return std::pow(value(k), power);
+  }
+
+  /// @brief A quick test for a division: false if D does not divide G, true if it may.
+  ///
+  /// If D divides G, this stays true with numbers for all symbols but one. The remainder of the division in that
+  /// symbol costs a few operations per term of G, whereas @ref exactQuotient notices one only at its end.
+  /// @param G the dividend
+  /// @param D the denominator, without atoms
+  /// @param nsym the number of symbols
+  inline bool mayDivide(const ExpTerms &G, const Poly &D, int nsym)
+  {
+    // The first symbol of D. The lex-largest term has its highest power.
+    const MonoExp &lead = D.terms.back().first.e;
+    int x = 0;
+    while (x < nsym && lead.get(x) == 0)
+      ++x;
+    if (x == nsym) return true;
+    const int degree = lead.get(x);
+
+    // The coefficients of the powers of x, and the sums of the absolute values that go into them
+    struct Coefficient {
+      Cx value{0, 0};
+      double size = 0;
+    };
+    const auto coefficients = [&](const auto &terms, const auto &exponents) {
+      std::vector<Coefficient> result;
+      for (const auto &[monomial, c] : terms) {
+        const MonoExp &e = exponents(monomial);
+        double number = 1;
+        for (int k = 0; k < nsym; ++k)
+          if (k != x) number *= genericPower(k, e.get(k));
+        const auto power = (std::size_t)e.get(x);
+        if (power >= result.size()) result.resize(power + 1);
+        result[power].value = result[power].value + Cx{c.re * number, c.im * number};
+        result[power].size += (std::fabs(c.re) + std::fabs(c.im)) * number;
+      }
+      return result;
+    };
+    const auto d = coefficients(D.terms, [](const Mono &m) -> const MonoExp & { return m.e; });
+    auto g = coefficients(G, [](const MonoExp &e) -> const MonoExp & { return e; });
+    const Coefficient &leading = d[(std::size_t)degree];
+    const double leadingSize = maxPart(leading.value);
+    if (leadingSize == 0) return true;
+    for (int power = (int)g.size() - 1; power >= degree; --power) {
+      const Cx quotient = g[(std::size_t)power].value / leading.value;
+      const double size = g[(std::size_t)power].size / leadingSize;
+      for (int k = 0; k < degree; ++k) {
+        Coefficient &rest = g[(std::size_t)(power - degree + k)];
+        rest.value = rest.value - quotient * d[(std::size_t)k].value;
+        rest.size += size * d[(std::size_t)k].size;
+      }
+    }
+    for (int k = 0; k < degree && k < (int)g.size(); ++k)
+      if (maxPart(g[(std::size_t)k].value) > kDivisionRejectRelTol * g[(std::size_t)k].size) return false;
+    return true;
+  }
+
+  /// @brief Exact division G / D in lex order, a valid monomial order.
+  ///
+  /// The remainder is never stored: it is G minus the products of the quotient so far with the terms of D. For each
+  /// term of D these products come in decreasing order, as the terms of the quotient do, so the next term of the
+  /// remainder is the largest of what is next in G and in these sequences.
+  /// @param G the dividend
+  /// @param D the denominator, without atoms and with at least two terms
+  /// @param tol coefficients of the remainder below this are zero
+  /// @return the quotient; none as soon as a term of the remainder is not divisible by the leading one of D
+  inline std::optional<ExpTerms> exactQuotient(const ExpTerms &G, const Poly &D, double tol)
+  {
+    const auto &[leadMono, leadCoeff] = D.terms.back(); // sorted by Mono, so the lex-largest
+    struct Products {
+      const std::pair<Mono, Cx> *term; // of D
+      std::size_t next = 0;            // in the quotient
+      MonoExp e{};                     // of the product with that one, if it exists
+    };
+    std::vector<Products> products;
+    for (std::size_t i = 0; i + 1 < D.terms.size(); ++i)
+      products.push_back({&D.terms[i]});
+    ExpTerms Q; // decreasing until the end
+    for (auto g = G.rbegin();;) {
+      const MonoExp *largest = g != G.rend() ? &g->first : nullptr;
+      for (const Products &p : products)
+        if (p.next < Q.size() && (!largest || *largest < p.e)) largest = &p.e;
+      if (!largest) break;
+      const MonoExp e = *largest;
+      Cx c{0, 0};
+      if (g != G.rend() && g->first == e) c = (g++)->second;
+      for (Products &p : products) {
+        if (p.next == Q.size() || p.e != e) continue;
+        c = c - Q[p.next].second * p.term->second;
+        if (++p.next < Q.size()) p.e = Q[p.next].first + p.term->first.e;
+      }
+      if (maxPart(c) < tol) continue;
+      if (!leadMono.e.divides(e)) return std::nullopt;
+      Q.push_back({e - leadMono.e, c / leadCoeff});
+      for (Products &p : products)
+        if (p.next + 1 == Q.size()) p.e = Q.back().first + p.term->first.e;
+    }
+    std::reverse(Q.begin(), Q.end());
+    return Q;
+  }
+
   /// @brief Cancel a MULTI-TERM inverse atom `1/D` against the numerator by exact polynomial division.
   ///
   /// @ref divThroughMonomialAtoms only cancels an atom whose denominator is a single **monomial**, and
@@ -1303,8 +1473,9 @@ namespace numtracer::inline poly
   /// Dirac-trace numerators routinely carry a factor of that very `k²`; this pass cancels it.
   ///
   /// Terms are grouped by their FULL atom multiset (so within a group every term carries the same
-  /// atoms and the group is `G(x)·∏1/D_a`); each distinct multi-term `D_a` is then trial-divided into
-  /// `G`. On an exact division `G·(1/D) → Q`, dropping one atom instance. Repeated to a fixed point.
+  /// atoms and the group is `G(x)·∏1/D_a`); each multi-term `D_a` is then divided out of `G` as often as
+  /// its atom occurs. One that does not divide `G` does not divide a quotient of `G` either, so none has
+  /// to be tried again.
   ///
   /// Exact and value-preserving: a division is only accepted when the remainder vanishes. "Vanishes"
   /// uses @ref kPolyDivRelTol, on the scale of the surrounding noise prune, against the dividend's
@@ -1313,108 +1484,42 @@ namespace numtracer::inline poly
   inline Poly divThroughPolyAtoms(const Poly &p, const std::vector<Poly> &atomDen)
   {
     NT_STAT_ADD(dpa_calls, 1);
-    // STEP 1 — group the polynomial by ATOM MULTISET. Only terms carrying the same set of inverse
-    // atoms can cancel against the same denominator, and within one group the atoms are a common
-    // factor that plays no part in the division. So each group is an ordinary polynomial in the
-    // user symbols (`AtomGroup`), keyed by its exponent vector.
-    using AtomGroup = std::map<MonoExp, Cx>;
-    std::map<MonoAtoms, AtomGroup> byAtoms;
-    for (const auto &[m, c] : p.terms) // monomials are unique, so each (atoms, e) slot is written once
-      byAtoms[m.atoms].emplace(m.e, Cx{0, 0} + c);
+    std::map<MonoAtoms, ExpTerms> byAtoms;
+    for (const auto &[m, c] : p.terms) // sorted by exponents first, so each group is sorted
+      byAtoms[m.atoms].push_back({m.e, Cx{0, 0} + c});
 
-    // Largest |coefficient| in a group — the scale the exactness test below is relative to. A trial
-    // division is accepted only when its remainder is negligible against THIS, never against the
-    // individual terms: two roundings of zero always disagree by 100%.
-    auto maxAbsCoeff = [](const AtomGroup &G) {
-      double m = 0.0;
-      for (const auto &kv : G)
-        m = std::max(m, std::max(std::fabs(kv.second.re), std::fabs(kv.second.im)));
-      return m;
-    };
-    // Exact division G / D in lex order (the map's own ordering, a valid monomial order). Returns
-    // false the moment a leading term is not divisible — i.e. the remainder is provably non-zero.
-    auto divides = [&](AtomGroup G, const Poly &D, AtomGroup &Q, double tol) {
-      if (D.terms.size() < 2) return false;
-      const auto &dlead = D.terms.back(); // Poly::terms is sorted by Mono, so back() is the lex-largest
-      if (!dlead.first.atoms.empty()) return false;
-      while (!G.empty()) {
-        auto lead = std::prev(G.end());
-        if (std::max(std::fabs(lead->second.re), std::fabs(lead->second.im)) < tol) {
-          G.erase(lead);
-          continue;
-        }
-        MonoExp e = lead->first;
-        for (int k = 0; k < p.nsym; ++k) {
-          if (e[k] < dlead.first.e[k]) return false;
-          e[k] -= dlead.first.e[k];
-        }
-        const Cx c = lead->second / dlead.second;
-        Q[e] = Q[e] + c;
-        for (const auto &dt : D.terms) {
-          MonoExp f = e;
-          for (int k = 0; k < p.nsym; ++k)
-            f[k] += dt.first.e[k];
-          Cx &g = G[f];
-          g = Cx{g.re - (c.re * dt.second.re - c.im * dt.second.im),
-                 g.im - (c.re * dt.second.im + c.im * dt.second.re)};
-          if (std::max(std::fabs(g.re), std::fabs(g.im)) < tol) G.erase(f);
-        }
+    const auto quotient = [&](const ExpTerms &G, const Poly &D) -> std::optional<ExpTerms> {
+      if (G.empty() || D.terms.size() < 2 || !D.terms.back().first.atoms.empty()) return std::nullopt;
+      double largest = 0;
+      for (const auto &term : G)
+        largest = std::max(largest, maxPart(term.second));
+      const double tol = kPolyDivRelTol * largest;
+      // Most divisions fail at the first term, and most others can be ruled out without doing them
+      const auto lead = std::find_if(G.rbegin(), G.rend(), [&](const auto &term) { return maxPart(term.second) >= tol; });
+      if ((lead != G.rend() && !D.terms.back().first.e.divides(lead->first)) || !mayDivide(G, D, p.nsym)) {
+        NT_STAT_ADD(dpa_pref, 1);
+        return std::nullopt;
       }
-      return true;
+      NT_STAT_ADD(dpa_trials, 1);
+      std::optional<ExpTerms> result = exactQuotient(G, D, tol);
+      if (result) NT_STAT_ADD(dpa_exact, 1);
+      return result;
     };
 
     PolyScratch out;
-    for (auto &[atoms0, G0] : byAtoms) {
-      MonoAtoms atoms = atoms0;
-      AtomGroup G = G0;
-      for (bool again = true; again;) {
-        again = false;
-        const double tol = kPolyDivRelTol * maxAbsCoeff(G);
-        for (std::size_t ai = 0; ai < atoms.size(); ++ai) {
-          const int aid = atoms[ai];
-          if (aid < 0 || aid >= (int)atomDen.size()) continue;
-          const Poly &D = atomDen[(std::size_t)aid];
-          // Lead pre-filter: replicate EXACTLY the first check `divides` would make — its
-          // multi-term/atom-free guards, then divisibility of the first significant (above-tol)
-          // lead of G by D's lead — without paying the by-value copy `divides` takes. A trial failing
-          // on its first leading monomial is the common case (>= 2/3 of trials). Trials that pass here
-          // still run `divides` unchanged, so the accepted-division set and the values are identical.
-          if (D.terms.size() < 2 || !D.terms.back().first.atoms.empty()) {
-            NT_STAT_ADD(dpa_pref, 1);
-            continue;
-          }
-          {
-            bool feasible = true;
-            for (auto it = G.rbegin(); it != G.rend(); ++it) {
-              if (std::max(std::fabs(it->second.re), std::fabs(it->second.im)) < tol) continue;
-              const MonoExp &dl = D.terms.back().first.e;
-              for (int k = 0; k < p.nsym; ++k)
-                if (it->first[k] < dl[k]) {
-                  feasible = false;
-                  break;
-                }
-              break; // the first significant lead decides, exactly as divides' own loop would
-            }
-            if (!feasible) {
-              NT_STAT_ADD(dpa_pref, 1);
-              continue;
-            }
-          }
-          AtomGroup Q;
-          NT_STAT_ADD(dpa_trials, 1);
-          if (divides(G, D, Q, tol)) {
-            NT_STAT_ADD(dpa_exact, 1);
-            G.swap(Q);
-            atoms.erase(atoms.begin() + (long)ai);
-            again = true;
-            break;
-          }
-        }
+    for (auto &[atoms, G] : byAtoms) {
+      MonoAtoms left;
+      for (const MonoAtomT aid : atoms) { // equal ones are next to each other
+        const bool tried = !left.empty() && left.back() == aid;
+        std::optional<ExpTerms> result;
+        if (!tried && aid >= 0 && aid < (int)atomDen.size()) result = quotient(G, atomDen[(std::size_t)aid]);
+        if (result)
+          G = std::move(*result);
+        else
+          left.push_back(aid);
       }
-      for (auto &kv : G) {
-        if (kv.second.re == 0.0 && kv.second.im == 0.0) continue;
-        out.push_back({Mono{kv.first, atoms}, kv.second});
-      }
+      for (auto &[e, c] : G)
+        if (c.re != 0.0 || c.im != 0.0) out.push_back({Mono{std::move(e), left}, c});
     }
     return Poly::from_scratch(p.nsym, std::move(out));
   }

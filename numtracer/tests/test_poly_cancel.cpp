@@ -184,6 +184,75 @@ int main()
     check(cases == 40, "all randomised cases ran");
   }
 
+  // ---- 5) several denominators at once --------------------------------------------------------
+  // Powers of two denominators, of which the numerator cancels some: exactly the others must stay,
+  // with the quotient in front.
+  {
+    std::printf("== divThroughPolyAtoms: powers of several denominators ==\n");
+    const nm::Poly E = x0 * x0 * x2 * x2 - x1 * x3 + env.constant(Cx{0.5, 0.0});
+    const std::vector<nm::Poly> aden{D, Dm, E};
+    const nm::Poly Q = x0 * x3 - env.constant(Cx{0.0, 2.0}) * x1 * x2 + env.constant(Cx{0.3, 0.0});
+    for (int of_D = 0; of_D <= 2; ++of_D)
+      for (int of_E = 0; of_E <= 2; ++of_E) {
+        nm::Poly p = Q;
+        for (int i = 0; i < 2; ++i)
+          p = p * env.inv_denominator(0) * env.inv_denominator(2);
+        nm::Poly expected = Q;
+        for (int i = 0; i < 2; ++i) {
+          if (i < of_D)
+            p = p * D;
+          else
+            expected = expected * env.inv_denominator(0);
+          if (i < of_E)
+            p = p * E;
+          else
+            expected = expected * env.inv_denominator(2);
+        }
+        const nm::Poly r = nm::divThroughPolyAtoms(p, aden);
+        bool same = r.terms.size() == expected.terms.size();
+        for (std::size_t i = 0; same && i < r.terms.size(); ++i)
+          same = r.terms[i].first == expected.terms[i].first && relerr(r.terms[i].second, expected.terms[i].second) < 1e-12;
+        check(same, "exactly the cancelled powers are gone, and the quotient is left");
+      }
+  }
+
+  // ---- 6) round-off -----------------------------------------------------------------------------
+  // A numerator from a numeric frame is divisible only up to round-off, far below kPolyDivRelTol. A
+  // remainder clearly above it must keep the atom.
+  {
+    std::printf("== divThroughPolyAtoms: round-off and small remainders ==\n");
+    const std::vector<nm::Poly> aden{D};
+    const nm::Poly Q = x0 * x1 * x2 + x3 * x3 * x0 + env.constant(Cx{-1.5, 0.0});
+    for (const double noise : {1e-13, 1e-6}) {
+      nm::Poly N = Q * D;
+      for (auto &[m, c] : N.terms)
+        c = c * Cx{1 + noise * U(rng), 0};
+      const nm::Poly r = nm::divThroughPolyAtoms(N * env.inv_denominator(0), aden);
+      if (noise < nm::kPolyDivRelTol)
+        check(termsWithAtoms(r) == 0 && r.terms.size() == Q.terms.size(), "round-off does not block a division");
+      else
+        check(termsWithAtoms(r) == N.terms.size(), "a remainder above the tolerance keeps the atom");
+    }
+  }
+
+  // ---- 7) exponents beyond the packed range ------------------------------------------------------
+  // Exponents over 31, and more than 24 symbols, are stored on the heap.
+  {
+    std::printf("== divThroughPolyAtoms: heap-stored exponents ==\n");
+    const int many = 27;
+    nm::Frame wide(ntest::names(many));
+    const nm::Poly y = wide.var(0), z = wide.var(26);
+    const nm::Poly W = y * y + z * z + wide.constant(2.0) * y * wide.var(25);
+    nm::Poly Q = wide.constant(1.0);
+    for (int i = 0; i < 31; ++i)
+      Q = Q * y;
+    Q = Q + z * wide.var(3);
+    const nm::Poly r = nm::divThroughPolyAtoms(Q * W * wide.inv_denominator(0), {W});
+    check(termsWithAtoms(r) == 0 && r.terms.size() == Q.terms.size(), "exact division with heap-stored exponents");
+    const nm::Poly rest = (Q * W + z) * wide.inv_denominator(0);
+    check(termsWithAtoms(nm::divThroughPolyAtoms(rest, {W})) == rest.terms.size(), "and a remainder is noticed there");
+  }
+
   if (g_fails) {
     std::printf("\ntest_poly_cancel: %d FAILURE(S)\n", g_fails);
     return 1;
